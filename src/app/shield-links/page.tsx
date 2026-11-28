@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import ShieldLinksGuide from "./guide";
+import { recommendedAffiliates } from "../../lib/affiliates";
 
 type ShieldItem = {
   slug: string;
@@ -287,11 +288,7 @@ export default function ShieldLinksPage() {
           <h2 id="traffic-stack-title" className="mt-1 text-lg font-bold text-white">Recommended Traffic &amp; Tracking Stack</h2>
           <p className="mt-1 text-sm text-slate-400">Use a traffic source and tracker to compare placements, then route traffic through a Shield Link to measure human visits and blocked automation by zone.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            {[
-              { name: "PopAds", role: "Pop traffic source", href: process.env.NEXT_PUBLIC_AFFILIATE_POPADS_URL || "https://www.popads.net/" },
-              { name: "BeMob", role: "Campaign tracker", href: process.env.NEXT_PUBLIC_AFFILIATE_BEMOB_URL || "https://bemob.com/" },
-              { name: "RedTrack", role: "Ad tracking platform", href: process.env.NEXT_PUBLIC_AFFILIATE_REDTRACK_URL || "https://www.redtrack.io/" },
-            ].map((tool) => <a key={tool.name} href={tool.href} target="_blank" rel="noopener noreferrer sponsored" className="rounded-xl border border-slate-700 bg-slate-950/70 p-4 transition hover:border-emerald-700"><span className="block font-semibold text-white">{tool.name}</span><span className="mt-1 block text-xs text-slate-400">{tool.role}</span><span className="mt-3 block text-xs text-emerald-300">Visit website →</span></a>)}
+            {recommendedAffiliates.map((tool) => <a key={tool.name} href={tool.href} target="_blank" rel="noopener noreferrer sponsored" className="rounded-xl border border-slate-700 bg-slate-950/70 p-4 transition hover:border-emerald-700"><span className="block font-semibold text-white">{tool.name}</span><span className="mt-1 block text-xs text-slate-400">{tool.role}</span><span className="mt-3 block text-xs text-emerald-300">Visit website →</span></a>)}
           </div>
           <p className="mt-3 text-xs text-slate-500">Affiliate disclosure: Some links may be tracked partner links. MyLinkscan may earn a commission if you sign up through one, at no extra cost to you.</p>
         </section>
