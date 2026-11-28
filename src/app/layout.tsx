@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { scannerLinks, siteUrl, trustLinks } from "./site";
+import { CHROME_WEB_STORE_URL } from "../lib/site";
 import "./globals.css";
 
 const title = "MyLinkscan — Scan Links, Files & Folders Before You Open Them";
@@ -31,17 +32,33 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </Link>
             <nav aria-label="Main navigation">
               {scannerLinks.map(({ href, label }) => <a className={href === "/case-study" ? "case-study-nav-link" : undefined} href={href} key={href}>{label}</a>)}
+              <a href={CHROME_WEB_STORE_URL} target="_blank" rel="noopener noreferrer">Chrome Extension</a>
               <Link href="/how-it-works">How It Works</Link>
             </nav>
           </div>
         </header>
         {children}
         <footer className="site-footer">
-          <div className="nav-wrap">
+          <div className="footer-wrap">
             <Link href="/" className="footer-brand">MyLinkscan</Link>
-            <nav aria-label="Footer navigation">
-              {trustLinks.map(({ href, label }) => <Link className={href === "/case-study" ? "case-study-nav-link" : undefined} href={href} key={href}>{label}</Link>)}
-            </nav>
+            <div className="footer-columns">
+              <nav className="footer-column" aria-label="Free Security and Ad-Tech Tools">
+                <h2>Free Security &amp; Ad-Tech Tools</h2>
+                <Link href="/?scan=url">URL Scanner</Link>
+                <Link href="/redirect-checker">Redirect Checker</Link>
+                <Link href="/phishing-url-checker">Phishing URL Checker</Link>
+                <Link href="/file-hash-checker">File Hash Checker</Link>
+                <Link href="/popads-bot-filter">PopAds Bot Filter</Link>
+                <Link href="/shield-links">Shield Links</Link>
+                <Link href="/bot-shield">Bot Shield</Link>
+                <a href={CHROME_WEB_STORE_URL} target="_blank" rel="noopener noreferrer">Chrome Extension</a>
+              </nav>
+              <nav className="footer-column" aria-label="Company and information">
+                <h2>Company &amp; Information</h2>
+                {trustLinks.map(({ href, label }) => <Link className={href === "/case-study" ? "case-study-nav-link" : undefined} href={href} key={href}>{label}</Link>)}
+                <Link href="/extension">Extension Guide</Link>
+              </nav>
+            </div>
           </div>
         </footer>
       </body>

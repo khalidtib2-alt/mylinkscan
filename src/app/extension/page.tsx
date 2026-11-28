@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { pageMetadata, SitePage } from "../site-page";
+import { CHROME_WEB_STORE_URL } from "../../lib/site";
 
 export const metadata = pageMetadata("Chrome Extension", "Scan links and create Protected Shield Links from the MyLinkscan Chrome toolbar.", "/extension");
 
 export default function ExtensionPage() {
   return (
     <SitePage title="MyLinkscan Chrome Extension" intro="Scan links and create Protected Shield Links from your browser toolbar.">
+      <p><a href={CHROME_WEB_STORE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-xl bg-emerald-400 px-5 py-3 font-bold text-slate-950 no-underline">Add to Chrome — Free</a></p>
+      <p>Install the verified MyLinkscan extension directly from the Chrome Web Store.</p>
       <h2>Install from source</h2>
       <ol>
         <li>Download or clone the <a href="https://github.com/khalidtib2-alt/mylinkscan">MyLinkscan repository</a>. If you download a ZIP, extract it first.</li>

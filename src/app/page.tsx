@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, FileSearch, FolderOpen, Link2, LockKeyhole, Puzzle, ScanLine, ShieldCheck, UploadCloud } from "lucide-react";
 import { scanFile, scanUrl, type FileResult } from "./checks";
 import type { UrlReport } from "./url-report";
+import { CHROME_WEB_STORE_URL } from "../lib/site";
 
 const tabs = [
   { label: "URL Scanner", icon: Link2 },
@@ -15,7 +16,7 @@ const tabs = [
 const features = [
   { id: "links", title: "Instant Link Threat Check", description: "See instant phishing heuristics, then check DNS, TLS, redirects, and URLhaus listings.", icon: ScanLine },
   { id: "files", title: "Local File & Folder Inspection", description: "Fingerprint files with SHA-256 and look for executable headers or script markers directly in your browser.", icon: FolderOpen },
-  { id: "extension", title: "Free Chrome Extension", description: "Check your current tab or scan any web link from Chrome’s right-click menu.", icon: Puzzle, href: "/extension" },
+  { id: "extension", title: "Free Chrome Extension", description: "Check your current tab or scan any web link from Chrome's right-click menu.", icon: Puzzle, href: CHROME_WEB_STORE_URL },
 ];
 
 export default function Home() {
@@ -110,6 +111,11 @@ export default function Home() {
           <span className="hero-icon"><ShieldCheck size={32} strokeWidth={1.7} /></span>
           <h1>Scan Links, Files &amp; Folders <span>Before You Open Them</span></h1>
           <p className="subtitle">Live Link Checks. Your Files and Folders Never Leave Your Device.</p>
+          <div className="mx-auto mt-6 flex max-w-4xl flex-wrap justify-center gap-3">
+            <a href="#scanner" className="primary">Open Free Scanner</a>
+            <Link href="/shield-links" className="inline-flex items-center justify-center rounded-lg border border-emerald-800 bg-emerald-950/50 px-4 py-3 font-semibold text-emerald-200 hover:border-emerald-500">Create a Shield Link</Link>
+            <a href={CHROME_WEB_STORE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center rounded-lg border border-slate-600 bg-slate-900 px-4 py-3 font-semibold text-white hover:border-emerald-500">Add to Chrome — Free</a>
+          </div>
           <section id="scanner" className="scanner mx-auto text-left" aria-label="Scanner">
             <div className="tabs" role="group" aria-label="Scan type">
               {tabs.map(({ label, icon: Icon }, index) => (
@@ -197,7 +203,8 @@ export default function Home() {
         <section id="how-it-works" aria-label="How it works" className="features mx-auto max-w-5xl px-5">
           {features.map(({ id, title, description, icon: Icon, href }) => {
             const content = <><span className="feature-icon"><Icon size={21} /></span><h2>{title}</h2><p>{description}</p></>;
-            return href ? <Link id={id} className="feature hover:border-emerald-400/60" key={id} href={href}>{content}</Link>
+            return href === CHROME_WEB_STORE_URL ? <a id={id} className="feature hover:border-emerald-400/60" key={id} href={href} target="_blank" rel="noopener noreferrer">{content}</a>
+              : href ? <Link id={id} className="feature hover:border-emerald-400/60" key={id} href={href}>{content}</Link>
               : <article id={id} className="feature" key={id}>{content}</article>;
           })}
         </section>
