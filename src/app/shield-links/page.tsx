@@ -26,6 +26,7 @@ export default function ShieldLinksPage() {
   const currentItems = useRef<ShieldItem[]>([]);
   const [copied, setCopied] = useState("");
   const [copyError, setCopyError] = useState("");
+  const [zoneCopyMessage, setZoneCopyMessage] = useState("");
   const [highlightedSlug, setHighlightedSlug] = useState("");
   const [statsMessage, setStatsMessage] = useState("");
   const [targetDrafts, setTargetDrafts] = useState<Record<string, string>>({});
@@ -261,6 +262,25 @@ export default function ShieldLinksPage() {
     }).catch(() => setCopyError("Clipboard access is unavailable in this browser."));
   }
 
+  async function copyPopAdsZones(zoneIds: string[]) {
+    setCopyError("");
+    setZoneCopyMessage("");
+    try {
+      await navigator.clipboard.writeText(zoneIds.join("\n"));
+      setZoneCopyMessage(`Copied ${zoneIds.length} Zone IDs for PopAds.`);
+      window.setTimeout(() => setZoneCopyMessage(""), 2500);
+    } catch {
+      setCopyError("Clipboard access is unavailable in this browser.");
+    }
+  }
+
+  function getZoneStatus(zone: NonNullable<ShieldItem["topZones"]>[number]) {
+    const botRate = zone.totalHits > 0 ? zone.blockedBots / zone.totalHits : 0;
+    if (zone.totalHits >= 10 && botRate >= 0.5) return { label: "Blacklist Now", style: "border-rose-800 bg-rose-950/60 text-rose-200" };
+    if (zone.totalHits >= 20 && botRate <= 0.15) return { label: "Whitelist Candidate", style: "border-emerald-800 bg-emerald-950/60 text-emerald-200" };
+    return { label: "Testing", style: "border-slate-700 bg-slate-800/70 text-slate-300" };
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       
@@ -370,8 +390,12 @@ export default function ShieldLinksPage() {
                 </div>
               </div>
               <section aria-label={`Top zones for ${it.slug}`} className="mt-4 rounded-xl border border-slate-800 bg-slate-950/50 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-white">Top Traffic Zones (website_id)</h3><button type="button" disabled={!it.highBotZoneIds?.length} onClick={() => copy((it.highBotZoneIds || []).join(", "), "high-zones-" + it.slug)} className="rounded-lg border border-rose-900 bg-rose-950/40 px-3 py-1.5 text-xs font-semibold text-rose-200 disabled:cursor-not-allowed disabled:opacity-40">{copied === "high-zones-" + it.slug ? "Copied high-bot zones" : "Copy High-Bot Zones (>60% bots)"}</button></div>
-                {it.topZones?.length ? <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[500px] text-left text-xs"><thead className="text-slate-500"><tr><th className="py-2 pr-3 font-medium">Zone ID</th><th className="py-2 pr-3 font-medium">Total Hits</th><th className="py-2 pr-3 font-medium">Human Passed</th><th className="py-2 font-medium">Bots Blocked (%)</th></tr></thead><tbody className="divide-y divide-slate-800">{it.topZones.map((zone) => <tr key={zone.zoneId}><td className="max-w-44 break-all py-2 pr-3 font-mono text-slate-200">{zone.zoneId}</td><td className="py-2 pr-3">{zone.totalHits}</td><td className="py-2 pr-3 text-emerald-300">{zone.humanHits}</td><td className="py-2 text-rose-300">{zone.blockedBots} ({zone.botRate.toFixed(1)}%)</td></tr>)}</tbody></table>{it.topZones.some((zone) => zone.lastBlockReason) && <p className="mt-2 text-[11px] text-slate-500">Latest block signal: {it.topZones.find((zone) => zone.lastBlockReason)?.lastBlockReason?.replaceAll("_", " ")}</p>}</div> : <p className="mt-1 text-xs text-slate-500">No zone-tagged visits recorded yet. Add `website_id`, `zone_id`, `source_id`, or `subid` to your Shield Link traffic.</p>}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" disabled={!it.topZones?.some((zone) => zone.totalHits >= 10 && zone.blockedBots / Math.max(zone.totalHits, 1) >= 0.5)} onClick={() => void copyPopAdsZones((it.topZones || []).filter((zone) => zone.totalHits >= 10 && zone.blockedBots / Math.max(zone.totalHits, 1) >= 0.5).map((zone) => zone.zoneId))} className="rounded-lg border border-rose-900 bg-rose-950/40 px-3 py-1.5 text-xs font-semibold text-rose-200 disabled:cursor-not-allowed disabled:opacity-40">Copy Blacklist Zones (≥50% Bots, ≥10 Hits)</button>
+                  <button type="button" disabled={!it.topZones?.some((zone) => zone.totalHits >= 20 && zone.blockedBots / Math.max(zone.totalHits, 1) <= 0.15)} onClick={() => void copyPopAdsZones((it.topZones || []).filter((zone) => zone.totalHits >= 20 && zone.blockedBots / Math.max(zone.totalHits, 1) <= 0.15).map((zone) => zone.zoneId))} className="rounded-lg border border-emerald-900 bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-200 disabled:cursor-not-allowed disabled:opacity-40">Copy Whitelist Zones (≤15% Bots, ≥20 Hits)</button>
+                </div>
+                {zoneCopyMessage && <p role="status" aria-live="polite" className="mt-2 text-xs text-emerald-300">{zoneCopyMessage}</p>}
+                {it.topZones?.length ? <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead className="text-slate-500"><tr><th className="py-2 pr-3 font-medium">Zone ID</th><th className="py-2 pr-3 font-medium">Total Hits</th><th className="py-2 pr-3 font-medium">Human Passed</th><th className="py-2 pr-3 font-medium">Bots Blocked (%)</th><th className="py-2 font-medium">Zone Status</th></tr></thead><tbody className="divide-y divide-slate-800">{it.topZones.map((zone) => { const status = getZoneStatus(zone); return <tr key={zone.zoneId}><td className="max-w-44 break-all py-2 pr-3 font-mono text-slate-200">{zone.zoneId}</td><td className="py-2 pr-3">{zone.totalHits}</td><td className="py-2 pr-3 text-emerald-300">{zone.humanHits}</td><td className="py-2 pr-3 text-rose-300">{zone.blockedBots} ({zone.botRate.toFixed(1)}%)</td><td className="py-2"><span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-semibold ${status.style}`}>{status.label}</span></td></tr>; })}</tbody></table>{it.topZones.some((zone) => zone.lastBlockReason) && <p className="mt-2 text-[11px] text-slate-500">Latest block signal: {it.topZones.find((zone) => zone.lastBlockReason)?.lastBlockReason?.replaceAll("_", " ")}</p>}</div> : <p className="mt-1 text-xs text-slate-500">No zone-tagged visits recorded yet. Add `website_id`, `zone_id`, `source_id`, or `subid` to your Shield Link traffic.</p>}
                 {copyError && <p role="status" className="mt-2 text-xs text-amber-300">{copyError}</p>}
               </section>
             </div>
