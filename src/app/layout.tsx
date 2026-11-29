@@ -40,7 +40,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {children}
         <footer className="site-footer">
           <div className="footer-wrap">
-            <Link href="/" className="footer-brand">MyLinkscan</Link>
+            <div className="footer-trust">
+              <Link href="/" className="footer-brand">MyLinkscan</Link>
+              <a className="saashub-badge" href="https://www.saashub.com/mylinkscan?utm_source=badge&utm_campaign=badge&utm_content=mylinkscan&badge_variant=dark&badge_kind=approved" target="_blank" rel="noopener noreferrer">
+                <img src="https://cdn-b.saashub.com/img/badges/approved-dark.png?v=1" alt="MyLinkscan Approved on SaaSHub" width={150} height={48} loading="lazy" />
+              </a>
+            </div>
             <div className="footer-columns">
               <nav className="footer-column" aria-label="Free Security and Ad-Tech Tools">
                 <h2>Free Security &amp; Ad-Tech Tools</h2>

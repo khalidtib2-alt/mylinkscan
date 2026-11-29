@@ -62,12 +62,16 @@ h1 span { display: block; color: #78e8b8; }
 
 .site-footer { margin-top: auto; border-top: 1px solid #202e38; background: #0a1119d9; }
 .footer-brand { color: #d6e3eb; font-weight: 700; }
+.footer-trust { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.saashub-badge { display: inline-flex; max-width: 100%; align-items: center; border: 1px solid #263743; border-radius: 7px; background: #101a23; padding: 5px 7px; opacity: .88; transition: opacity .2s ease, border-color .2s ease; }
+.saashub-badge:hover { border-color: #3d5665; opacity: 1; }
+.saashub-badge img { display: block; width: min(150px, 100%); height: auto; }
 .footer-wrap { max-width: 1200px; margin: auto; padding: 28px 24px; display: grid; grid-template-columns: minmax(140px, .7fr) 2fr; gap: 28px; }
 .footer-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
 .site-footer nav.footer-column { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 13px; color: #b1becb; }
 .footer-column h2 { margin-bottom: 4px; color: #e8f1f5; font-size: 14px; font-weight: 700; }
 .site-footer nav.footer-column a:hover { color: #77edba; }
-@media (max-width: 660px) { .footer-wrap, .footer-columns { grid-template-columns: 1fr; } }
+@media (max-width: 660px) { .footer-wrap, .footer-columns { grid-template-columns: 1fr; } .footer-trust { align-items: center; text-align: center; } }
 .info-page { width: min(100%, 800px); margin-inline: auto; padding: clamp(42px, 7vw, 80px) 22px 64px; }
 .info-page h1 { margin-top: 0; font-size: clamp(34px, 6vw, 58px); }
 .info-intro { font-size: 19px; line-height: 1.55; color: #9ceac8; }
