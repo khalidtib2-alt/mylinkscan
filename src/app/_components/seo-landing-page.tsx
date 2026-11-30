@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { CHROME_WEB_STORE_URL } from "../../lib/site";
 
@@ -11,9 +12,10 @@ type Props = {
   scannerLabel: string;
   sections: GuideSection[];
   faqs: FAQ[];
+  interactiveContent?: ReactNode;
 };
 
-export default function SeoLandingPage({ title, intro, scannerHref, scannerLabel, sections, faqs }: Props) {
+export default function SeoLandingPage({ title, intro, scannerHref, scannerLabel, sections, faqs, interactiveContent }: Props) {
   const schema = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -36,6 +38,8 @@ export default function SeoLandingPage({ title, intro, scannerHref, scannerLabel
           <a href={CHROME_WEB_STORE_URL} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-slate-600 bg-slate-900 px-5 py-3 font-semibold text-white hover:border-emerald-500">Add to Chrome — Free</a>
           <Link href="/shield-links" className="rounded-xl border border-slate-600 bg-slate-900 px-5 py-3 font-semibold text-white hover:border-emerald-500">Create a Protected Shield Link</Link>
         </section>
+
+        {interactiveContent}
 
         <div className="mt-10 space-y-5">
           {sections.map((section) => <section key={section.heading} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 sm:p-7">

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import SeoLandingPage from "../_components/seo-landing-page";
+import CpmProfitCalculator from "../_components/cpm-profit-calculator";
 
 export const metadata: Metadata = {
   title: "PopAds Bot Traffic Filter & Zone Blacklist Tool",
@@ -22,5 +23,5 @@ const faqs = [
 ];
 
 export default function PopadsBotFilterPage() {
-  return <SeoLandingPage title="PopAds Bot Traffic Filter & Zone Blacklist Tool" intro="Filter detected automation before traffic reaches your tracker or CPA offer, then review human and blocked-bot signals by zone ID." scannerHref="/?scan=url" scannerLabel="Run a Free URL Scan" sections={sections} faqs={faqs} />;
+  return <SeoLandingPage title="PopAds Bot Traffic Filter & Zone Blacklist Tool" intro="Filter detected automation before traffic reaches your tracker or CPA offer, then review human and blocked-bot signals by zone ID." scannerHref="/?scan=url" scannerLabel="Run a Free URL Scan" sections={sections} faqs={faqs} interactiveContent={<CpmProfitCalculator />} />;
 }

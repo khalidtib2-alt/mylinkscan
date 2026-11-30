@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import ShieldLinksGuide from "./guide";
 import { recommendedAffiliates } from "../../lib/affiliates";
+import CpmProfitCalculator from "../_components/cpm-profit-calculator";
 
 type ShieldItem = {
   slug: string;
@@ -290,6 +291,8 @@ export default function ShieldLinksPage() {
         <p className="mt-2 text-center text-sm text-slate-400">
           Wrap any link to block bots and datacenter scrapers while forwarding genuine human clicks.
         </p>
+
+        <CpmProfitCalculator />
 
         <section aria-label="Shield Links plans" className="mt-6 grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
