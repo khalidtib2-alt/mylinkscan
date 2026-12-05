@@ -76,7 +76,9 @@ void changePro(async () => {
 });
 for (const button of document.querySelectorAll("[data-tool-path]")) {
   button.addEventListener("click", () => {
-    void chrome.tabs.create({ url: new URL(button.dataset.toolPath, serviceOrigin).href });
+    chrome.tabs.create({ url: new URL(button.dataset.toolPath, serviceOrigin).href }, () => {
+      if (chrome.runtime.lastError) status.textContent = "Could not open that MyLinkscan tool.";
+    });
   });
 }
 let activeScan;
@@ -229,5 +231,11 @@ document.querySelector("#copy-manage-token").addEventListener("click", () => {
 });
 
 openReport.addEventListener("click", () => {
-  void chrome.tabs.create({ url: reportUrl(input.value) });
+  try {
+    chrome.tabs.create({ url: reportUrl(input.value) }, () => {
+      if (chrome.runtime.lastError) status.textContent = "Could not open the full report.";
+    });
+  } catch {
+    status.textContent = "Enter a valid HTTP or HTTPS URL before opening the report.";
+  }
 });
