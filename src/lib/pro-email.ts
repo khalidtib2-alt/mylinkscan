@@ -3,6 +3,7 @@ export type ProLicenseEmailInput = {
   licenseKey: string;
   plan: string;
   expiresAt: string;
+  idempotencyKey?: string;
 };
 
 export type ProLicenseEmailResult = { sent: true } | { sent: false; reason: string };
@@ -40,7 +41,7 @@ export async function sendProLicenseEmail(input: ProLicenseEmailInput): Promise<
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", ...(input.idempotencyKey && { "Idempotency-Key": input.idempotencyKey }) },
       body: JSON.stringify({ from, to: [email], reply_to: replyTo, subject: "Your MyLinkscan Pro License Key", html, text }),
       cache: "no-store",
       signal: AbortSignal.timeout(8000),
@@ -57,6 +58,8 @@ export async function sendProLicenseEmail(input: ProLicenseEmailInput): Promise<
 }
 
 function durationLabel(plan: string) {
+  if (plan === "starter") return "Starter";
+  if (plan === "agency") return "Agency";
   if (plan === "year") return "1 year Pro plan";
   if (plan === "month") return "1 month Pro plan";
   if (plan === "comp") return "30-day complimentary Pro access";

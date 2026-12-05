@@ -1,3 +1,4 @@
+import { isPaidShieldPlan } from "./shield-plans";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export type CryptoNetwork = "polygon" | "tron";
@@ -58,13 +59,13 @@ export function makeProLicense(orderId: string, expiresAt: string) {
   const secret = process.env.CRYPTO_LICENSE_SECRET?.trim();
   if (!secret || secret.length < 32) throw new SafeProOrderError("CRYPTO_LICENSE_SECRET must contain at least 32 non-whitespace characters.");
   void expiresAt;
-  const payload = Buffer.from(JSON.stringify({ id: orderId, n: randomBytes(10).toString("hex") })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ id: orderId, n: orderId.startsWith("subscription:") ? "creem" : randomBytes(10).toString("hex") })).toString("base64url");
   const signature = createHmac("sha256", secret).update(payload).digest("base64url");
   const key = `MLP.${payload}.${signature}`;
   return { key, hash: sha256(key) };
 }
 
-export async function verifyIssuedProLicense(key: string) {
+export async function getIssuedShieldPlan(key: string) {
   const secret = process.env.CRYPTO_LICENSE_SECRET?.trim();
   if (!secret || key.length > 512) return false;
   const parts = key.split(".");
@@ -80,13 +81,18 @@ export async function verifyIssuedProLicense(key: string) {
     const isSubscription = claims.id.startsWith("subscription:");
     const table = isSubscription ? "pro_subscriptions" : "pro_orders";
     const query = isSubscription
-      ? new URLSearchParams({ select: "creem_subscription_id", license_hash: `eq.${sha256(key)}`, status: "in.(active,trialing,scheduled_cancel,canceled)", current_period_end: `gt.${new Date().toISOString()}`, limit: "1" })
-      : new URLSearchParams({ select: "id", id: `eq.${claims.id}`, license_hash: `eq.${sha256(key)}`, status: "eq.active", expires_at: `gt.${new Date().toISOString()}`, limit: "1" });
+      ? new URLSearchParams({ select: "creem_subscription_id,shield_plan", license_hash: `eq.${sha256(key)}`, status: "in.(active,trialing,scheduled_cancel,canceled)", current_period_end: `gt.${new Date().toISOString()}`, limit: "1" })
+      : new URLSearchParams({ select: "id,shield_plan", id: `eq.${claims.id}`, license_hash: `eq.${sha256(key)}`, status: "eq.active", expires_at: `gt.${new Date().toISOString()}`, limit: "1" });
     const response = await fetch(`${url}/rest/v1/${table}?${query}`, { headers, cache: "no-store", signal: AbortSignal.timeout(4000) });
     if (!response.ok) return false;
     const rows = await response.json();
-    return Array.isArray(rows) && rows.some((row) => isSubscription ? row.creem_subscription_id === claims.id.slice("subscription:".length) : row.id === claims.id);
+    const row = Array.isArray(rows) && rows.find((row) => isSubscription ? row.creem_subscription_id === claims.id.slice("subscription:".length) : row.id === claims.id);
+    return row ? (isPaidShieldPlan(row.shield_plan) ? row.shield_plan : "pro") : false;
   } catch { return false; }
+}
+
+export async function verifyIssuedProLicense(key: string) {
+  return Boolean(await getIssuedShieldPlan(key));
 }
 
 function decodeBase58(value: string): Buffer | null {

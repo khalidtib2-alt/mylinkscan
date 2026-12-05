@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import ShieldLinksGuide from "./guide";
 import { recommendedAffiliates } from "../../lib/affiliates";
+import CreemCheckout from "../_components/creem-checkout";
+import { paidShieldPlans, shieldPlans, type ShieldUsage } from "../../lib/shield-plans";
 import CpmProfitCalculator from "../_components/cpm-profit-calculator";
 
 type ShieldItem = {
@@ -50,12 +52,15 @@ export default function ShieldLinksPage() {
   const [cryptoMessage, setCryptoMessage] = useState("");
   const [issuedKey, setIssuedKey] = useState("");
   const upgradeDialog = useRef<HTMLDialogElement>(null);
-  const checkout = process.env.NEXT_PUBLIC_PRO_CHECKOUT_URL;
+  const [usage, setUsage] = useState<ShieldUsage | null>(null);
+  const [usageUnavailable, setUsageUnavailable] = useState(false);
+  const [checkoutComplete, setCheckoutComplete] = useState(false);
   const cryptoWallet = cryptoNetwork === "polygon" ? process.env.NEXT_PUBLIC_CRYPTO_POLYGON_ADDRESS : process.env.NEXT_PUBLIC_CRYPTO_TRON_ADDRESS;
 
   useEffect(() => {
     const controller = new AbortController();
     try {
+      setCheckoutComplete(new URLSearchParams(window.location.search).get("checkout") === "complete");
       const saved = localStorage.getItem(PRO_KEY);
       if (saved) {
         void fetch("/api/pro/verify", { method: "POST", headers: { "x-pro-key": saved }, signal: controller.signal })
@@ -65,6 +70,29 @@ export default function ShieldLinksPage() {
     } catch {}
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function refreshUsage() {
+      try {
+        const response = await fetch("/api/shield-links/usage", {
+          cache: "no-store", signal: controller.signal,
+          headers: proKey ? { "x-pro-key": proKey } : undefined,
+        });
+        if (!response.ok) throw new Error("Usage unavailable");
+        const data: ShieldUsage = await response.json();
+        if (!controller.signal.aborted) {
+          setUsage(data);
+          setUsageUnavailable(false);
+        }
+      } catch {
+        if (!controller.signal.aborted) setUsageUnavailable(true);
+      }
+    }
+    void refreshUsage();
+    const interval = window.setInterval(refreshUsage, 30_000);
+    return () => { controller.abort(); window.clearInterval(interval); };
+  }, [proKey]);
 
   async function activate(e: React.FormEvent) {
     e.preventDefault();
@@ -77,6 +105,22 @@ export default function ShieldLinksPage() {
       setProKey(key);
       try { localStorage.setItem(PRO_KEY, key); } catch {}
       setLicenseInput("");
+      if (currentItems.current.length) {
+        const links = currentItems.current.map(({ slug, manageToken }) => ({ slug, token: manageToken }));
+        try {
+          for (let offset = 0; offset < links.length; offset += 100) {
+            const claim = await fetch("/api/shield-links/claim", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-pro-key": key },
+              body: JSON.stringify({ links: links.slice(offset, offset + 100) }),
+            });
+            if (!claim.ok) throw new Error("Claim failed");
+          }
+        } catch {
+          setLicenseInput(key);
+          return setLicenseError("Your key is active. Submit it again to move your saved links to this plan.");
+        }
+      }
       upgradeDialog.current?.close();
     } catch {
       setLicenseError("License verification is temporarily unavailable.");
@@ -297,12 +341,23 @@ export default function ShieldLinksPage() {
         <section aria-label="Shield Links plans" className="mt-6 grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
             <h2 className="font-bold">Free</h2>
-            <ul className="mt-2 space-y-1 text-sm text-slate-300"><li>3 active links</li><li>Random slug, like /go/abc1234</li><li>Live Human vs. Bot counters</li></ul>
+            <ul className="mt-2 space-y-1 text-sm text-slate-300"><li>2 active links</li><li>1,000 protected clicks per month</li><li>Random slug, like /go/abc1234</li><li>Live Human vs. Bot counters</li></ul>
           </div>
           <div className="rounded-2xl border border-emerald-700 bg-emerald-950/40 p-5">
-            <h2 className="font-bold text-emerald-300">Pro · $9/mo</h2>
-            <ul className="mt-2 space-y-1 text-sm text-slate-300"><li>Unlimited links</li><li>Custom slugs, like /go/your-brand</li><li>One-click CSV export</li></ul>
-            {proKey ? <p className="mt-3 text-sm text-emerald-300">Pro is active</p> : <button type="button" className="mt-3 text-sm font-semibold text-emerald-300 underline" onClick={() => upgradeDialog.current?.showModal()}>Activate Pro Key / Upgrade</button>}
+            <h2 className="font-bold text-emerald-300">{usage ? shieldPlans[usage.plan].name : "Shield Links plan"}</h2>
+            {checkoutComplete && <p className="mt-2 text-sm text-emerald-200">Check your email for your Shield Links key, then activate it here.</p>}
+            {usageUnavailable ? <p className="mt-2 text-sm text-slate-400">Monthly usage is temporarily unavailable.</p> : usage &&
+              <p className="mt-2 text-sm text-slate-200">{usage.used.toLocaleString("en-US")} / {usage.limit.toLocaleString("en-US")} protected clicks this month (UTC)</p>}
+            {usage?.atLimit && <p role="status" className="mt-2 text-sm text-amber-300">Your monthly limit is reached. Shield Links are still protecting and redirecting traffic. {usage.plan !== "agency" && "Upgrade for more monthly capacity."}</p>}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {paidShieldPlans.filter((tier) => shieldPlans[tier].price > shieldPlans[usage?.plan ?? "free"].price).map((tier) => (
+                <CreemCheckout key={tier} plan={tier} className="rounded-lg border border-emerald-800 px-3 py-2 text-sm font-semibold text-emerald-200">
+                  {shieldPlans[tier].name} · {"$"}{shieldPlans[tier].price}/mo
+                </CreemCheckout>
+              ))}
+            </div>
+            <ul className="mt-2 space-y-1 text-sm text-slate-300"><li>Starter includes 15 active links. Pro and Agency include unlimited active links.</li><li>Paid plans include custom slugs and CSV export.</li></ul>
+            <button type="button" className="mt-3 text-sm font-semibold text-emerald-300 underline" onClick={() => upgradeDialog.current?.showModal()}>Activate a license key</button>
           </div>
         </section>
 
@@ -318,11 +373,9 @@ export default function ShieldLinksPage() {
 
         <dialog ref={upgradeDialog} aria-labelledby="pro-dialog-title" className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-6 text-slate-100 backdrop:bg-black/70">
           <div className="flex items-center justify-between gap-3">
-            <h2 id="pro-dialog-title" className="text-lg font-bold">Activate Pro Key / Upgrade ($9/mo)</h2>
+            <h2 id="pro-dialog-title" className="text-lg font-bold">Activate a Shield Links key</h2>
             <button type="button" className="text-sm text-slate-300" onClick={() => upgradeDialog.current?.close()}>Close</button>
           </div>
-          {checkout ? <a className="mt-3 inline-block rounded-xl bg-emerald-400 px-4 py-3 font-bold text-slate-950" href={checkout} target="_blank" rel="noopener noreferrer">Pay with Card / Apple Pay (Creem)</a>
-            : <div className="mt-3"><button type="button" disabled className="rounded-xl bg-emerald-400/40 px-4 py-3 font-bold text-slate-950/70">Pay with Card / Apple Pay (Creem)</button><p className="mt-2 text-xs text-slate-400">Card checkout is not configured yet. You can activate a key or pay directly with crypto below.</p></div>}
           <form onSubmit={activate} className="mt-4 grid gap-2">
             <label htmlFor="pro-license">License key</label>
             <input id="pro-license" type="password" required maxLength={256} value={licenseInput} onChange={(e) => setLicenseInput(e.target.value)} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2" />

@@ -1,6 +1,10 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { expirationForPlan, makeProLicense, ordersConfig } from "../../../../lib/pro-orders";
+import { expirationForPlan, makeProLicense, ordersConfig, sha256 } from "../../../../lib/pro-orders";
+
+import { checkoutProduct, creemPlan } from "../../../../lib/creem-plans";
+import { isPaidShieldPlan, type PaidShieldPlan } from "../../../../lib/shield-plans";
+import { sendProLicenseEmail } from "../../../../lib/pro-email";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,45 +50,108 @@ export async function POST(request: Request) {
 async function handleCreemEvent(url: string, headers: Record<string, string>, event: any) {
   const obj = event.object;
   if (event.eventType === "checkout.completed") {
-    if (obj.subscription?.id) {
-      const subscription = typeof obj.subscription === "object" ? obj.subscription : { id: obj.subscription, customer: obj.customer, status: "active" };
-      await upsertSubscription(url, headers, subscription, null);
+    if (obj.subscription) {
+      const subscription = {
+        ...obj.subscription,
+        id: typeof obj.subscription === "string" ? obj.subscription : obj.subscription.id,
+        customer: obj.customer || obj.subscription.customer,
+        product: obj.product || obj.subscription.product,
+        metadata: obj.metadata || obj.subscription.metadata,
+      };
+      await syncSubscription(url, headers, subscription);
     } else {
-      await createCardOrder(url, headers, event, obj, null);
+      const order = await createCardOrder(url, headers, event, obj, null, creemPlan(obj.product, obj.metadata) || "pro");
+      await deliverLicense(order);
     }
     return;
   }
   if (event.eventType === "subscription.paid") {
-    const subscription = obj;
-    const order = await createCardOrder(url, headers, event, obj, subscription);
-    await upsertSubscription(url, headers, subscription, order?.id ?? null, order?.license_key, order?.license_hash);
+    await syncSubscription(url, headers, obj, event);
     return;
   }
   if (["subscription.active", "subscription.update", "subscription.trialing"].includes(event.eventType)) {
-    await upsertSubscription(url, headers, obj, null);
+    const status = obj.status || (event.eventType === "subscription.trialing" ? "trialing" : "active");
+    if (["active", "trialing", "scheduled_cancel"].includes(status)) {
+      await syncSubscription(url, headers, { ...obj, status });
+    } else {
+      await upsertSubscription(url, headers, obj, null);
+    }
     return;
   }
   if (["subscription.canceled", "subscription.expired", "subscription.paused"].includes(event.eventType)) {
     const subscriptionStatus = event.eventType === "subscription.canceled" ? "canceled" : event.eventType === "subscription.expired" ? "expired" : "paused";
-    await upsertSubscription(url, headers, { ...obj, status: subscriptionStatus }, null);
+    const periodEnd = parseDate(obj.current_period_end_date);
+    if (typeof obj.id !== "string") throw new Error("Subscription ID missing");
+    await patch(url, headers, `pro_subscriptions?creem_subscription_id=eq.${encodeURIComponent(obj.id)}`, {
+      status: subscriptionStatus, ...(periodEnd && { current_period_end: periodEnd }),
+    });
     const query = new URLSearchParams({ creem_subscription_id: `eq.${obj.id}`, select: "id,expires_at", order: "created_at.desc", limit: "1" });
     const response = await fetch(`${url}/rest/v1/pro_orders?${query}`, { headers, cache: "no-store" });
     if (!response.ok) throw new Error("Subscription order lookup failed");
     const [order] = await response.json();
     if (order) {
       const periodEnd = parseDate(obj.current_period_end_date) || (typeof order.expires_at === "string" ? order.expires_at : null);
-      const status = event.eventType === "subscription.paused" ? "revoked" : periodEnd && Date.parse(periodEnd) > Date.now() ? "active" : "expired";
+      const status = event.eventType === "subscription.paused" ? "revoked" : event.eventType === "subscription.canceled" && periodEnd && Date.parse(periodEnd) > Date.now() ? "active" : "expired";
       await patch(url, headers, `pro_orders?id=eq.${encodeURIComponent(order.id)}`, { status, expires_at: periodEnd, review_note: `Creem ${event.eventType} event received.` });
     }
     return;
   }
   if (["refund.created", "dispute.created"].includes(event.eventType)) {
     const transactionId = obj.transaction?.id || obj.last_transaction_id;
-    if (transactionId) await patch(url, headers, `pro_orders?creem_transaction_id=eq.${encodeURIComponent(transactionId)}`, { status: "revoked", review_note: `Creem ${event.eventType} event received.` });
+    if (transactionId) {
+      const path = `pro_orders?creem_transaction_id=eq.${encodeURIComponent(transactionId)}`;
+      const response = await fetch(`${url}/rest/v1/${path}&select=id,creem_subscription_id`, { headers, cache: "no-store" });
+      if (!response.ok) throw new Error("Payment lookup failed");
+      const [order] = await response.json();
+      await patch(url, headers, path, { status: "revoked", review_note: `Creem ${event.eventType} event received.` });
+      if (order?.creem_subscription_id) {
+        await patch(url, headers, `pro_subscriptions?latest_order_id=eq.${encodeURIComponent(order.id)}`, { status: "revoked" });
+      }
+    }
   }
 }
 
-async function createCardOrder(url: string, headers: Record<string, string>, event: any, obj: any, subscription: any) {
+async function syncSubscription(url: string, headers: Record<string, string>, subscription: any, event?: any) {
+  if (!subscription.id) throw new Error("Subscription ID missing");
+  const query = new URLSearchParams({
+    creem_subscription_id: "eq." + subscription.id,
+    select: "shield_plan,license_key,license_hash,customer_email,creem_customer_id,current_period_end",
+    limit: "1",
+  });
+  const response = await fetch(url + "/rest/v1/pro_subscriptions?" + query, { headers, cache: "no-store" });
+  if (!response.ok) throw new Error("Could not load Creem entitlement");
+  const [existing] = await response.json();
+  const previous = isPaidShieldPlan(existing?.shield_plan) ? existing.shield_plan : undefined;
+  const product = subscription.product;
+  const productId = typeof product === "string" ? product : product?.id;
+  const inferred = creemPlan(product, subscription.metadata);
+  const tier = !subscription.metadata?.shield_plan && previous && (!productId || checkoutProduct(previous) === productId)
+    ? previous : inferred || previous || "pro";
+  const customer = typeof subscription.customer === "string" ? { id: subscription.customer } : subscription.customer;
+  const email = customer?.email || existing?.customer_email;
+  if (!email) throw new Error("Customer email missing");
+  const period = String(product?.billing_period || "").includes("year") ? "year" : "month";
+  const expiresAt = parseDate(subscription.current_period_end_date) || existing?.current_period_end || expirationForPlan(period);
+  const details = { ...subscription, customer: { ...customer, id: customer?.id || existing?.creem_customer_id, email }, current_period_end_date: expiresAt };
+  let license = existing?.license_key && existing?.license_hash ? { key: existing.license_key, hash: existing.license_hash } : null;
+  if (!license) {
+    try { license = makeProLicense("subscription:" + subscription.id, expiresAt); } catch { /* Admin issuance remains available. */ }
+  }
+  const order = event ? await createCardOrder(url, headers, event, details, details, tier, license) : null;
+  await upsertSubscription(url, headers, details, order?.id ?? null, license?.key, license?.hash, tier);
+  if (license && !existing?.license_key) await deliverLicense({ customer_email: email, shield_plan: tier, expires_at: expiresAt, license_key: license.key });
+}
+
+async function deliverLicense(order: { customer_email?: string; license_key?: string | null; expires_at?: string; shield_plan?: PaidShieldPlan } | null) {
+  if (!order?.customer_email || !order.license_key || !order.expires_at) return;
+  await sendProLicenseEmail({
+    email: order.customer_email, licenseKey: order.license_key, plan: order.shield_plan || "pro",
+    expiresAt: order.expires_at, idempotencyKey: "creem-license/" + sha256(order.license_key),
+  });
+}
+
+async function createCardOrder(url: string, headers: Record<string, string>, event: any, obj: any, subscription: any,
+  tier: PaidShieldPlan, subscriptionLicense?: { key: string; hash: string } | null) {
   const email = obj.customer?.email || subscription?.customer?.email;
   if (typeof email !== "string" || !email.includes("@")) throw new Error("Customer email missing");
   const product = obj.product || subscription?.product || {};
@@ -95,23 +162,13 @@ async function createCardOrder(url: string, headers: Record<string, string>, eve
   const amount = Number.isFinite(rawAmount) ? rawAmount / 100 : 0;
   const id = randomUUID();
   const expiresAt = parseDate(subscription?.current_period_end_date || obj.current_period_end_date) || expirationForPlan(plan);
-  let license: { key: string; hash: string } | null = null;
-  try {
-    if (subscription?.id) {
-      const query = new URLSearchParams({ creem_subscription_id: `eq.${subscription.id}`, select: "license_key,license_hash", limit: "1" });
-      const existingResponse = await fetch(`${url}/rest/v1/pro_subscriptions?${query}`, { headers, cache: "no-store" });
-      if (!existingResponse.ok) throw new Error("Could not load Creem entitlement");
-      const [existing] = await existingResponse.json();
-      license = existing?.license_key && existing?.license_hash
-        ? { key: existing.license_key, hash: existing.license_hash }
-        : makeProLicense(`subscription:${subscription.id}`, expiresAt);
-    } else {
-      license = makeProLicense(id, expiresAt);
-    }
-  } catch { /* Keep the paid order for admin issuance if the signing secret is unset. */ }
+  let license = subscriptionLicense;
+  if (!subscription) {
+    try { license = makeProLicense(id, expiresAt); } catch { /* Admin issuance remains available. */ }
+  }
   const row = {
     id, customer_email: email.toLowerCase(), payment_method: "creem", amount_usd: currency === "USD" ? amount : 0,
-    currency, plan, creem_order_id: obj.order?.id || (!subscription ? obj.id : null) || null, creem_event_id: event.id,
+    currency, plan, shield_plan: tier, creem_order_id: obj.order?.id || (!subscription ? obj.id : null) || null, creem_event_id: event.id,
     creem_transaction_id: obj.last_transaction_id || obj.transaction?.id || null,
     creem_subscription_id: subscription?.id || obj.subscription?.id || null,
     creem_customer_id: obj.customer?.id || subscription?.customer?.id || null,
@@ -119,10 +176,10 @@ async function createCardOrder(url: string, headers: Record<string, string>, eve
     license_hash: license?.hash ?? null, review_note: license ? null : "Paid by Creem; administrator must issue license key.",
   };
   const response = await fetch(`${url}/rest/v1/pro_orders`, { method: "POST", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(row), cache: "no-store" });
-  if (response.status === 409 && (row.creem_transaction_id || row.creem_order_id)) {
-    const lookupField = row.creem_transaction_id ? "creem_transaction_id" : "creem_order_id";
-    const lookupValue = row.creem_transaction_id || row.creem_order_id;
-    const query = new URLSearchParams({ [lookupField]: `eq.${lookupValue}`, select: "id", limit: "1" });
+  if (response.status === 409) {
+    const lookupField = row.creem_transaction_id ? "creem_transaction_id" : row.creem_order_id ? "creem_order_id" : "creem_event_id";
+    const lookupValue = row.creem_transaction_id || row.creem_order_id || event.id;
+    const query = new URLSearchParams({ [lookupField]: `eq.${lookupValue}`, select: "id,customer_email,license_key,expires_at,shield_plan", limit: "1" });
     const lookup = await fetch(`${url}/rest/v1/pro_orders?${query}`, { headers, cache: "no-store" });
     if (!lookup.ok) throw new Error("Could not find duplicate card payment");
     return (await lookup.json())?.[0] ?? null;
@@ -131,14 +188,14 @@ async function createCardOrder(url: string, headers: Record<string, string>, eve
   return (await response.json())?.[0] ?? row;
 }
 
-async function upsertSubscription(url: string, headers: Record<string, string>, subscription: any, orderId: string | null, licenseKey?: string | null, licenseHash?: string | null) {
+async function upsertSubscription(url: string, headers: Record<string, string>, subscription: any, orderId: string | null, licenseKey?: string | null, licenseHash?: string | null, tier?: PaidShieldPlan) {
   const id = typeof subscription?.id === "string" ? subscription.id : "";
   const email = subscription?.customer?.email;
   if (!id || typeof email !== "string") return;
   const query = new URLSearchParams({ on_conflict: "creem_subscription_id" });
   const result = await fetch(`${url}/rest/v1/pro_subscriptions?${query}`, {
     method: "POST", headers: { ...headers, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({ creem_subscription_id: id, creem_customer_id: subscription.customer?.id || null, customer_email: email.toLowerCase(), status: subscription.status || "active", current_period_end: parseDate(subscription.current_period_end_date), ...(orderId && { latest_order_id: orderId }), ...(licenseKey && licenseHash && { license_key: licenseKey, license_hash: licenseHash }), updated_at: new Date().toISOString() }), cache: "no-store",
+    body: JSON.stringify({ creem_subscription_id: id, creem_customer_id: subscription.customer?.id || null, customer_email: email.toLowerCase(), status: subscription.status || "active", ...(subscription.current_period_end_date && { current_period_end: parseDate(subscription.current_period_end_date) }), ...(tier && { shield_plan: tier }), ...(orderId && { latest_order_id: orderId }), ...(licenseKey && licenseHash && { license_key: licenseKey, license_hash: licenseHash }), updated_at: new Date().toISOString() }), cache: "no-store",
   });
   if (!result.ok) throw new Error("Could not sync Creem subscription");
 }

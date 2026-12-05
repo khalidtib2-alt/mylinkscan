@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
 import net from "node:net";
-import { verifyProKey } from "../../../lib/pro-license";
+import { shieldAccount } from "../../../lib/shield-account";
+import { shieldPlans } from "../../../lib/shield-plans";
 import { findManagedLink, shieldConfig, validCustomSlug } from "../../../lib/shield-links";
 import { invalidateShieldLinkCache } from "../../../lib/shield-link-cache";
 
@@ -40,30 +41,26 @@ export async function POST(req: NextRequest) {
   if (customSlug !== undefined && (typeof customSlug !== "string" || !validCustomSlug(customSlug))) {
     return NextResponse.json({ error: "Use a non-reserved slug of 3–32 lowercase letters, numbers, or hyphens, with no leading or trailing hyphen." }, { status: 400 });
   }
-  const pro = await verifyProKey(req.headers);
-  if (customSlug && !pro) {
-    return NextResponse.json({ error: "Upgrade to Shield Links Pro to use a custom slug." }, { status: 403 });
-  }
-
-  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "";
-  const family = net.isIP(forwarded);
-  const ip = family === 6 ? new URL("http://[" + forwarded + "]/").hostname : family === 4 ? forwarded : "unknown";
   const manageToken = crypto.randomBytes(16).toString("hex");
   const chars = "abcdefghjkmnpqrstuvwxyz23456789";
   try {
     const { url, headers } = shieldConfig();
-    const creator = crypto.createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY!).update(ip).digest("hex");
+    const { plan, owner } = await shieldAccount(req.headers);
+    const limits = shieldPlans[plan];
+    if (customSlug && plan === "free") {
+      return NextResponse.json({ error: "Upgrade to a paid plan to use a custom slug." }, { status: 403 });
+    }
     for (let attempt = 0; attempt < 5; attempt++) {
       const slug = customSlug ?? Array.from({ length: 7 }, () => chars[crypto.randomInt(chars.length)]).join("");
       const response = await fetch(url + "/rest/v1/rpc/create_shield_link_for_tier", {
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({ p_slug: slug, p_destination: parsed.href, p_token: manageToken, p_creator: creator, p_pro: pro }),
+        body: JSON.stringify({ p_slug: slug, p_destination: parsed.href, p_token: manageToken, p_creator: owner, p_plan: plan }),
         cache: "no-store",
       });
       if (!response.ok) throw new Error("Shield Links unavailable");
       const result = await response.json();
-      if (result === "limit") return NextResponse.json({ error: "Free supports 3 active Shield Links. Upgrade to Pro for unlimited links." }, { status: 403 });
+      if (result === "limit") return NextResponse.json({ error: limits.name + " supports " + limits.activeLinks + " active Shield Links. Upgrade to create more." }, { status: 403 });
       if (result === "conflict") {
         if (customSlug) return NextResponse.json({ error: "That custom slug is already in use." }, { status: 409 });
         continue;

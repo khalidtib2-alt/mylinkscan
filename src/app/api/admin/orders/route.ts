@@ -6,7 +6,7 @@ import { sendProLicenseEmail } from "../../../../lib/pro-email";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const SELECT = "id,customer_email,payment_method,network,asset,amount_usd,currency,plan,tx_hash,creem_order_id,creem_transaction_id,creem_subscription_id,license_key,status,review_note,created_at,expires_at,updated_at";
+const SELECT = "id,customer_email,payment_method,network,asset,amount_usd,currency,plan,shield_plan,tx_hash,creem_order_id,creem_transaction_id,creem_subscription_id,license_key,status,review_note,created_at,expires_at,updated_at";
 
 async function db(path: string, init: RequestInit = {}) {
   const { url, headers } = ordersConfig();
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     if (action === "resend_key_email") {
       if (order.status !== "active" || typeof order.license_key !== "string" || !order.license_key) return NextResponse.json({ error: "Only active orders with an issued license key can be emailed." }, { status: 409 });
       if (typeof order.customer_email !== "string" || !order.customer_email) return NextResponse.json({ error: "This order has no customer email address." }, { status: 409 });
-      const emailResult = await sendProLicenseEmail({ email: order.customer_email, licenseKey: order.license_key, plan: String(order.plan || "month"), expiresAt: String(order.expires_at || "") });
+      const emailResult = await sendProLicenseEmail({ email: order.customer_email, licenseKey: order.license_key, plan: String(order.payment_method === "creem" ? order.shield_plan || order.plan : order.plan || "month"), expiresAt: String(order.expires_at || "") });
       if (!emailResult.sent) return NextResponse.json({ error: `Could not resend the license email: ${emailResult.reason}` }, { status: 502 });
       return NextResponse.json({ ok: true, message: `License key email sent to ${order.customer_email}.` });
     }
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
       await patchOrder(url, headers, id, { status: "active", expires_at: expiresAt, license_key: license.key, license_hash: license.hash, review_note: action === "extend" ? "Access extended by 30 days by administrator." : "Order approved by administrator." });
       if (order.creem_subscription_id) await db(`pro_subscriptions?creem_subscription_id=eq.${encodeURIComponent(String(order.creem_subscription_id))}`, { method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ status: "active", current_period_end: expiresAt, latest_order_id: id, license_key: license.key, license_hash: license.hash, updated_at: new Date().toISOString() }) });
       if (action === "approve" && typeof order.customer_email === "string" && order.customer_email) {
-        const emailResult = await sendProLicenseEmail({ email: order.customer_email, licenseKey: license.key, plan: String(order.plan || "month"), expiresAt });
+        const emailResult = await sendProLicenseEmail({ email: order.customer_email, licenseKey: license.key, plan: String(order.payment_method === "creem" ? order.shield_plan || order.plan : order.plan || "month"), expiresAt });
         return NextResponse.json({ ok: true, licenseKey: license.key, expiresAt, emailSent: emailResult.sent, ...(!emailResult.sent && { emailReason: emailResult.reason }), message: emailResult.sent ? `Order approved and license key emailed to ${order.customer_email}.` : `Order approved. Email delivery was not completed: ${emailResult.reason}` });
       }
       return NextResponse.json({ ok: true, licenseKey: license.key, expiresAt, emailSent: false, message: "Order approved. No customer email is available." });

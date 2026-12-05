@@ -1,6 +1,7 @@
-import { verifyProKey } from "../../../../lib/pro-license";
+import { getShieldPlan } from "../../../../lib/pro-license";
 
 export async function POST(request: Request) {
-  const pro = await verifyProKey(request.headers);
-  return Response.json({ pro }, { status: pro ? 200 : 403, headers: { "Cache-Control": "no-store" } });
+  const plan = await getShieldPlan(request.headers);
+  const pro = plan !== "free";
+  return Response.json({ pro, plan }, { status: pro ? 200 : 403, headers: { "Cache-Control": "no-store" } });
 }

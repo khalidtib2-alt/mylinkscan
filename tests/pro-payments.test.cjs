@@ -205,3 +205,98 @@ test("Pro license email uses Resend and falls back without blocking when unconfi
   assert.match(requestBody.text, /MLP\.test-key/);
   assert.match(requestBody.text, /https:\/\/mylinkscan\.com\/shield-links/);
 });
+
+test("Creem checkout accepts each paid tier and supports a single legacy product", async (t) => {
+  const { POST } = require("../src/app/api/pro/checkout/route.ts");
+  Object.assign(process.env, {
+    CREEM_API_KEY: "test-key", CREEM_PRODUCT_ID_STARTER: "prod_starter",
+    CREEM_PRODUCT_ID_PRO: "prod_pro", CREEM_PRODUCT_ID_AGENCY: "prod_agency",
+  });
+  let sent;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://api.creem.io/v1/checkouts");
+    assert.equal(options.headers["x-api-key"], "test-key");
+    sent = JSON.parse(options.body);
+    return Response.json({ checkout_url: "https://checkout.creem.io/session" });
+  });
+  const checkout = (plan) => POST(new Request("https://mylinkscan.com/api/pro/checkout", { method: "POST", body: JSON.stringify({ plan }) }));
+  for (const plan of ["starter", "pro", "agency"]) {
+    assert.equal((await checkout(plan)).status, 200);
+    assert.equal(sent.product_id, "prod_" + plan);
+    assert.equal(sent.metadata.shield_plan, plan);
+    assert.equal(new URL(sent.success_url).pathname, "/shield-links");
+  }
+  assert.equal((await checkout("free")).status, 400);
+  delete process.env.CREEM_PRODUCT_ID_STARTER;
+  delete process.env.CREEM_PRODUCT_ID_AGENCY;
+  delete process.env.CREEM_PRODUCT_ID_PRO;
+  process.env.CREEM_PRODUCT_ID = "prod_legacy";
+  assert.equal((await checkout("agency")).status, 200);
+  assert.equal(sent.product_id, "prod_legacy");
+  assert.equal(sent.metadata.shield_plan, "agency");
+});
+
+test("signed Creem events persist tiers and keep the same subscription key at renewal", async (t) => {
+  const { createHmac } = require("node:crypto");
+  const { POST } = require("../src/app/api/webhooks/creem/route.ts");
+  const { getIssuedShieldPlan } = require("../src/lib/pro-orders.ts");
+  Object.assign(process.env, {
+    CREEM_WEBHOOK_SECRET: "test-webhook-secret", CREEM_PRODUCT_ID: "prod_legacy", CREEM_PRODUCT_ID_AGENCY: "prod_agency",
+    SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "test-key", CRYPTO_LICENSE_SECRET: "an-example-long-enough-signing-secret",
+    RESEND_API_KEY: "",
+  });
+  const subscriptions = new Map();
+  const orders = [];
+  const seen = new Set();
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const target = new URL(url);
+    const row = options.body ? JSON.parse(options.body) : undefined;
+    switch (target.pathname.split("/").at(-1)) {
+      case "pro_webhook_events":
+        if (seen.has(row.event_id)) return new Response(null, { status: 409 });
+        seen.add(row.event_id);
+        return new Response(null, { status: 201 });
+      case "pro_subscriptions":
+        if (options.method === "POST") {
+          subscriptions.set(row.creem_subscription_id, { ...subscriptions.get(row.creem_subscription_id), ...row });
+          return new Response(null, { status: 201 });
+        }
+        return Response.json([...subscriptions.values()].filter((item) =>
+          target.searchParams.get("creem_subscription_id") === "eq." + item.creem_subscription_id ||
+          target.searchParams.get("license_hash") === "eq." + item.license_hash));
+      case "pro_orders":
+        orders.push(row);
+        return Response.json([row]);
+      default:
+        throw new Error("Unexpected fetch: " + url);
+    }
+  });
+  const event = (id, eventType, object) => {
+    const body = JSON.stringify({ id, eventType, object });
+    const signature = createHmac("sha256", process.env.CREEM_WEBHOOK_SECRET).update(body).digest("hex");
+    return POST(new Request("https://mylinkscan.com/api/webhooks/creem", { method: "POST", body, headers: { "creem-signature": signature } }));
+  };
+  const customer = { id: "cus_1", email: "demo@example.com" };
+  assert.equal((await event("evt_1", "checkout.completed", {
+    id: "ch_one", customer, product: { id: "prod_agency", price: 12900 },
+  })).status, 200);
+  assert.equal(orders[0].shield_plan, "agency");
+  // The shared legacy product uses checkout metadata to select the tier.
+  delete process.env.CREEM_PRODUCT_ID_AGENCY;
+  const product = { id: "prod_legacy", price: 1900, billing_period: "every-month" };
+  assert.equal((await event("evt_2", "checkout.completed", {
+    id: "ch_two", customer, product, subscription: { id: "sub_one", customer: "cus_1" }, metadata: { shield_plan: "starter" },
+  })).status, 200);
+  const key = subscriptions.get("sub_one").license_key;
+  assert.equal(await getIssuedShieldPlan(key), "starter");
+  const renewal = { id: "sub_one", customer, product, status: "active", last_transaction_id: "tx_1", current_period_end_date: "2099-03-01" };
+  assert.equal((await event("evt_3", "subscription.paid", renewal)).status, 200);
+  assert.equal((await event("evt_3", "subscription.paid", renewal)).status, 200);
+  assert.equal(orders.length, 2);
+  assert.equal(orders[1].shield_plan, "starter");
+  assert.equal(orders[1].plan, "month");
+  assert.equal(subscriptions.get("sub_one").license_key, key);
+  process.env.CREEM_PRODUCT_ID_AGENCY = "prod_agency";
+  assert.equal((await event("evt_4", "subscription.active", { ...renewal, product: "prod_agency" })).status, 200);
+  assert.equal(await getIssuedShieldPlan(key), "agency");
+});

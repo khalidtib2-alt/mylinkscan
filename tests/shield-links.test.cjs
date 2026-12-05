@@ -254,17 +254,21 @@ test("hit analytics coalesces repeats into one Supabase REST RPC batch", async (
   assert.deepEqual(body.p_hits, [{ shield_link_id: "link-uuid", zone_id: "zone-a", status: "blocked", block_reason: "automation_user_agent", count: 3 }]);
 });
 
-test("Shield Links route applies Free vs. Pro permissions and limits", async (t) => {
+test("Shield Links route applies Free, Starter, Pro, and Agency link caps", async (t) => {
   process.env.SUPABASE_URL = "https://db.example";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "test-secret";
   process.env.PRO_MASTER_KEYS = "test-pro-key";
   const rows = new Map();
   t.after(() => mock.restoreAll());
   mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url).includes("/pro_orders?")) {
+      const query = new URL(url).searchParams;
+      return Response.json([{ id: query.get("id").slice(3), shield_plan: query.get("id").slice(3) }]);
+    }
     assert.equal(url, "https://db.example/rest/v1/rpc/create_shield_link_for_tier");
-    const { p_slug, p_creator, p_pro } = JSON.parse(options.body);
+    const { p_slug, p_creator, p_plan } = JSON.parse(options.body);
     assert.match(p_creator, /^[a-f0-9]{64}$/);
-    if (!p_pro && [...rows.values()].filter((owner) => owner === p_creator).length >= 3) return Response.json("limit");
+    if (["free", "starter"].includes(p_plan) && [...rows.values()].filter((owner) => owner === p_creator).length >= (p_plan === "free" ? 2 : 15)) return Response.json("limit");
     if (rows.has(p_slug)) return Response.json("conflict");
     rows.set(p_slug, p_creator);
     return Response.json("created");
@@ -275,7 +279,7 @@ test("Shield Links route applies Free vs. Pro permissions and limits", async (t)
   }));
   assert.equal((await create("free-brand")).status, 403);
   assert.equal((await create("admin", "test-pro-key")).status, 400);
-  for (let index = 0; index < 3; index++) {
+  for (let index = 0; index < 2; index++) {
     const response = await create();
     assert.equal(response.status, 200);
     assert.match((await response.json()).slug, /^[a-z0-9]{7}$/);
@@ -288,6 +292,15 @@ test("Shield Links route applies Free vs. Pro permissions and limits", async (t)
     assert.equal((await response.json()).shieldUrl, site + "/go/" + slug);
   }
   assert.equal((await create("test-brand", "test-pro-key")).status, 409);
+  process.env.CRYPTO_LICENSE_SECRET = "an-example-test-key-signing-secret";
+  const { makeProLicense } = require("../src/lib/pro-orders.ts");
+  for (const plan of ["starter", "agency"]) {
+    const { key } = makeProLicense(plan, "");
+    for (let index = 0; index < 15; index++) {
+      assert.equal((await create(plan + "-" + index, key)).status, 200);
+    }
+    assert.equal((await create(plan + "-16", key, "1.1.1.1")).status, plan === "starter" ? 403 : 200);
+  }
 });
 
 test("CSV route requires both credentials and exports current counters", async (t) => {
@@ -311,4 +324,35 @@ test("CSV route requires both credentials and exports current counters", async (
   const csv = await result.text();
   assert.match(csv, /"https:\/\/example.com\/a,b","2026-11-17T00:00:00Z","3","1","4","25.00%"/);
   assert.match(csv, /Zone ID Breakdown\r\nzone_id,human_visits,blocked_bots,total_hits,bot_block_rate\r\n"zone-a","3","2","5","40\.00%"/);
+});
+
+test("monthly usage uses the current UTC month and redirects continue over quota", async (t) => {
+  const { GET } = require("../src/app/api/shield-links/usage/route.ts");
+  process.env.SUPABASE_URL = "https://db.example";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-secret";
+  process.env.PRO_MASTER_KEYS = "test-pro-key";
+  let clicks = 1_001;
+  const owners = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const target = new URL(url);
+    assert.equal(target.pathname, "/rest/v1/shield_monthly_usage");
+    assert.equal(target.searchParams.get("month_start"), "eq." + new Date().toISOString().slice(0, 7) + "-01");
+    owners.push(target.searchParams.get("owner_hash"));
+    return Response.json(clicks ? [{ protected_clicks: clicks }] : []);
+  });
+  const url = site + "/api/shield-links/usage";
+  assert.deepEqual(await (await GET(new Request(url))).json(), { plan: "free", used: 1001, limit: 1000, atLimit: true });
+  clicks = 250_000;
+  assert.deepEqual(await (await GET(new Request(url, { headers: { "x-pro-key": "test-pro-key" } }))).json(), { plan: "pro", used: 250000, limit: 250000, atLimit: true });
+  assert.notEqual(owners[0], owners[1]);
+  cacheShieldLink({ id: "quota-link-id", slug: "quota-test", destination_url: "https://example.com/campaign" });
+  const redirect = await redirectShieldLink(new NextRequest(site + "/go/quota-test?s1=placement", {
+    headers: { "user-agent": "Mozilla/5.0 Chrome/128.0", "accept-language": "en-US" },
+  }), { params: Promise.resolve({ slug: "quota-test" }) });
+  assert.equal(redirect.status, 302);
+  assert.equal(redirect.headers.get("location"), "https://example.com/campaign?s1=placement");
+  assert.equal(owners.length, 2);
+  invalidateShieldLinkCache("quota-test");
+  clicks = 0;
+  assert.deepEqual(await (await GET(new Request(url))).json(), { plan: "free", used: 0, limit: 1000, atLimit: false });
 });

@@ -8,7 +8,7 @@ export const trustLinks = [
   { href: "/privacy-policy", label: "Privacy Policy" },
   { href: "/terms", label: "Terms" },
   { href: "/bot-shield", label: "Bot Shield" },
-  { href: "/case-study", label: "Case Study" },
+  { href: "/case-study", label: "Bot Shield Case Study" },
 ];
 
 export const scannerLinks = [
