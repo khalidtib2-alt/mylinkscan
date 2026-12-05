@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { expirationForPlan, makeProLicense, PRO_PRICES, validPaymentWallet, verifyCryptoTransfer, type CryptoAsset, type CryptoNetwork, type ProPlan, ordersConfig } from "../../../../lib/pro-orders";
+import { isPaidShieldPlan, shieldPlans } from "../../../../lib/shield-plans";
 import { sendProLicenseEmail } from "../../../../lib/pro-email";
 
 export const runtime = "nodejs";
@@ -10,10 +11,13 @@ export async function POST(request: Request) {
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const network = body?.network as CryptoNetwork;
   const asset = body?.asset as CryptoAsset;
-  const plan = body?.plan as ProPlan;
+  const requestedPlan: unknown = body?.plan;
+  const tier = isPaidShieldPlan(requestedPlan) ? requestedPlan : null;
+  const cadence: ProPlan | null = tier || requestedPlan === "month" ? "month" : requestedPlan === "year" ? "year" : null;
   const txHash = typeof body?.txHash === "string" ? body.txHash.trim() : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return NextResponse.json({ error: "Enter a valid customer email." }, { status: 400 });
-  if (!(network === "polygon" || network === "tron") || !(asset === "USDC" || asset === "USDT") || !(plan in PRO_PRICES)) return NextResponse.json({ error: "Choose a supported network, asset, and plan." }, { status: 400 });
+  if (!(network === "polygon" || network === "tron") || !(asset === "USDC" || asset === "USDT") || !cadence) return NextResponse.json({ error: "Choose a supported network, asset, and plan." }, { status: 400 });
+  if (tier && (network !== "tron" || asset !== "USDT")) return NextResponse.json({ error: "Pay for this tier with USDT on Tron (TRC-20)." }, { status: 400 });
   if (network === "tron" && asset !== "USDT") return NextResponse.json({ error: "Tron USDC is discontinued by Circle and is not accepted. Use Tron USDT or Polygon USDC." }, { status: 400 });
   if (network === "polygon" ? !/^0x[a-f0-9]{64}$/i.test(txHash) : !/^[a-f0-9]{64}$/i.test(txHash)) return NextResponse.json({ error: "Enter a valid transaction hash for the selected network." }, { status: 400 });
   const wallet = network === "polygon" ? process.env.NEXT_PUBLIC_CRYPTO_POLYGON_ADDRESS?.trim() : process.env.NEXT_PUBLIC_CRYPTO_TRON_ADDRESS?.trim();
@@ -23,11 +27,11 @@ export async function POST(request: Request) {
   let config: ReturnType<typeof ordersConfig>;
   try { config = ordersConfig(); } catch { return NextResponse.json({ error: "Payment storage is not configured." }, { status: 503 }); }
   const orderId = crypto.randomUUID();
-  const amount = PRO_PRICES[plan];
+  const amount = tier ? shieldPlans[tier].price : PRO_PRICES[cadence];
   const insert = await fetch(`${config.url}/rest/v1/pro_orders`, {
     method: "POST",
     headers: { ...config.headers, "Content-Type": "application/json", Prefer: "return=representation" },
-    body: JSON.stringify({ id: orderId, customer_email: email, payment_method: `crypto_${network}`, network, asset, amount_usd: amount, plan,
+    body: JSON.stringify({ id: orderId, customer_email: email, payment_method: `crypto_${network}`, network, asset, amount_usd: amount, plan: cadence, ...(tier && { shield_plan: tier }),
       tx_hash: txHash.toLowerCase(), status: "pending_review", review_note: "Checking transaction on chain." }),
     cache: "no-store", signal: AbortSignal.timeout(7000),
   }).catch(() => null);
@@ -48,12 +52,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "pending_review", message: verification.reason });
   }
 
-  const expiresAt = expirationForPlan(plan);
+  const expiresAt = expirationForPlan(cadence);
   try {
     const license = makeProLicense(orderId, expiresAt);
     await updateOrder(config.url, config.headers, orderId, { status: "active", expires_at: expiresAt, license_key: license.key, license_hash: license.hash, review_note: null });
-    const emailResult = await sendProLicenseEmail({ email, licenseKey: license.key, plan, expiresAt });
-    return NextResponse.json({ status: "active", message: emailResult.sent ? "Payment verified. Your Pro license key was emailed to you." : "Payment verified. Your Pro license key is ready." , licenseKey: license.key, expiresAt, emailSent: emailResult.sent, ...(!emailResult.sent && { emailReason: emailResult.reason }) });
+    const emailResult = await sendProLicenseEmail({ email, licenseKey: license.key, plan: tier || cadence, expiresAt });
+    return NextResponse.json({ status: "active", message: emailResult.sent ? "Payment verified. Your Shield Links key was emailed to you." : "Payment verified. Your Shield Links key is ready." , licenseKey: license.key, expiresAt, emailSent: emailResult.sent, ...(!emailResult.sent && { emailReason: emailResult.reason }) });
   } catch {
     await updateOrder(config.url, config.headers, orderId, { status: "pending_review", review_note: "Payment is verified. License issuance needs administrator review." });
     return NextResponse.json({ status: "pending_review", message: "Payment is verified. An administrator will issue your license shortly." });

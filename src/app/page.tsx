@@ -6,7 +6,7 @@ import { ArrowRight, FileSearch, FolderOpen, Link2, LockKeyhole, Puzzle, ScanLin
 import { scanFile, scanUrl, type FileResult } from "./checks";
 import type { UrlReport } from "./url-report";
 import { CHROME_WEB_STORE_URL } from "../lib/site";
-import CreemCheckout from "./_components/creem-checkout";
+import ShieldUpgrade from "./_components/shield-upgrade";
 import type { PaidShieldPlan } from "../lib/shield-plans";
 
 const tabs = [
@@ -278,10 +278,10 @@ export default function Home() {
               {plan.popular && <span className="absolute -top-3 left-5 rounded-full bg-emerald-400 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-950">Most Popular</span>}
               <h3 className="mt-1 text-lg font-bold text-white">{plan.name}</h3><p className="mt-4"><span className="text-3xl font-extrabold text-white">{plan.price}</span><span className="ml-1 text-sm text-slate-400">/ {plan.period}</span></p><p className="mt-2 min-h-10 text-xs leading-5 text-slate-400">{plan.description}</p>
               <ul className="mt-5 flex-1 space-y-2 border-t border-slate-800 pt-4 text-sm text-slate-300">{plan.features.map((feature) => <li key={feature} className="flex gap-2"><span aria-hidden="true" className="text-emerald-300">✓</span><span>{feature}</span></li>)}</ul>
-              {plan.href ? <Link href={plan.href} className={`mt-6 inline-flex justify-center rounded-xl px-4 py-3 text-center text-sm font-bold ${plan.popular ? "bg-emerald-400 text-slate-950 hover:bg-emerald-300" : "border border-emerald-800 bg-emerald-950/50 text-emerald-200 hover:border-emerald-500"}`}>{plan.cta}</Link> : <CreemCheckout plan={plan.tier!} className={`mt-6 inline-flex justify-center rounded-xl px-4 py-3 text-center text-sm font-bold ${plan.popular ? "bg-emerald-400 text-slate-950 hover:bg-emerald-300" : "border border-emerald-800 bg-emerald-950/50 text-emerald-200 hover:border-emerald-500"}`}>{plan.cta}</CreemCheckout>}
+              {plan.href ? <Link href={plan.href} className={`mt-6 inline-flex justify-center rounded-xl px-4 py-3 text-center text-sm font-bold ${plan.popular ? "bg-emerald-400 text-slate-950 hover:bg-emerald-300" : "border border-emerald-800 bg-emerald-950/50 text-emerald-200 hover:border-emerald-500"}`}>{plan.cta}</Link> : <ShieldUpgrade plan={plan.tier!} className={`mt-6 inline-flex justify-center rounded-xl px-4 py-3 text-center text-sm font-bold ${plan.popular ? "bg-emerald-400 text-slate-950 hover:bg-emerald-300" : "border border-emerald-800 bg-emerald-950/50 text-emerald-200 hover:border-emerald-500"}`}>{plan.cta}</ShieldUpgrade>}
             </article>)}
           </div>
-          <p className="mt-4 text-center text-xs leading-5 text-slate-500">Free starts immediately. Paid plans use Creem checkout.</p>
+          <p className="mt-4 text-center text-xs leading-5 text-slate-500">Free starts immediately. Paid plans accept cards and USDT on Tron.</p>
         </section>
 
         <section aria-labelledby="free-safety-title" className="mx-auto mt-16 max-w-6xl px-5">

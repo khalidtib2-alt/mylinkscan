@@ -300,3 +300,54 @@ test("signed Creem events persist tiers and keep the same subscription key at re
   assert.equal((await event("evt_4", "subscription.active", { ...renewal, product: "prod_agency" })).status, 200);
   assert.equal(await getIssuedShieldPlan(key), "agency");
 });
+
+test("Tron tier checkout verifies the advertised amount and issues the selected Shield Links tier", async (t) => {
+  const { getIssuedShieldPlan } = require("../src/lib/pro-orders.ts");
+  Object.assign(process.env, {
+    SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "supabase-test",
+    NEXT_PUBLIC_CRYPTO_TRON_ADDRESS: tronAddress(),
+    CRYPTO_LICENSE_SECRET: "test-secret-with-more-than-thirty-two-characters", RESEND_API_KEY: "",
+  });
+  const orders = new Map();
+  let transferred = 0;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (url === "https://api.trongrid.io/walletsolidity/gettransactioninfobyid") {
+      return Response.json({ id: JSON.parse(options.body).value, receipt: { result: "SUCCESS" }, log: [{
+        address: "a614f803b6fd780986a42c78ec9c7f77e6ded13",
+        topics: [transferTopic.slice(2), "0".repeat(64), "0".repeat(24) + "11".repeat(20)],
+        data: (transferred * 1_000_000).toString(16),
+      }] });
+    }
+    const id = new URL(url).searchParams.get("id")?.slice(3);
+    if (options.method === "POST") {
+      const order = JSON.parse(options.body);
+      orders.set(order.id, order);
+      return Response.json([order], { status: 201 });
+    }
+    if (options.method === "PATCH") {
+      Object.assign(orders.get(id), JSON.parse(options.body));
+      return new Response(null, { status: 204 });
+    }
+    const order = orders.get(id);
+    return Response.json(order?.status === "active" ? [order] : []);
+  });
+  const submit = (plan, hash, network = "tron") => submitCrypto(new Request("https://mylinkscan.com/api/pro/crypto-verify", {
+    method: "POST",
+    body: JSON.stringify({ email: "buyer@example.com", network, asset: "USDT", plan, txHash: hash.repeat(64) }),
+  }));
+  assert.equal((await submit("agency", "0", "polygon")).status, 400);
+  transferred = 49;
+  assert.equal((await submit("agency", "1")).status, 422);
+  for (const [plan, amount, hash] of [["starter", 19, "2"], ["pro", 49, "3"], ["agency", 129, "4"]]) {
+    transferred = amount;
+    const response = await submit(plan, hash);
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.status, "active");
+    assert.equal(await getIssuedShieldPlan(result.licenseKey), plan);
+    const order = [...orders.values()].find((row) => row.tx_hash === hash.repeat(64));
+    assert.equal(order.amount_usd, amount);
+    assert.equal(order.shield_plan, plan);
+    assert.equal(order.plan, "month");
+  }
+});
