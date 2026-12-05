@@ -24,6 +24,7 @@
   },
   "homepage": "https://github.com/khalidtib2-alt/mylinkscan#readme",
   "dependencies": {
+    "@rc-component/qrcode": "2.0.0",
     "lucide-react": "0.469.0",
     "next": "16.4.5",
     "react": "19.2.8",
