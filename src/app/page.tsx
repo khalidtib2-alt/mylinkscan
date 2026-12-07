@@ -158,6 +158,7 @@ export default function Home() {
           <p className="subtitle mx-auto max-w-4xl">Put a MyLinkscan Shield Link in front of your PopAds, Adsterra, or PropellerAds campaigns to filter datacenter IPs, headless browsers, and automated scrapers in milliseconds—plus inspect any URL or local file before you open it.</p>
           <div className="mx-auto mt-6 flex max-w-4xl flex-wrap justify-center gap-3">
             <Link href="/shield-links" className="primary">Create a Free Shield Link <ArrowRight size={17} /></Link>
+            <Link href="/traffic" className="inline-flex items-center justify-center rounded-lg border border-emerald-800 bg-emerald-950/50 px-4 py-3 font-semibold text-emerald-200 hover:border-emerald-500">Buy Clean Traffic</Link>
             <Link href="/case-study" className="inline-flex items-center justify-center rounded-lg border border-emerald-800 bg-emerald-950/50 px-4 py-3 font-semibold text-emerald-200 hover:border-emerald-500">Read the PopAds Bot Case Study →</Link>
           </div>
           <p className="mt-4 text-xs font-medium text-slate-400">Free forever up to 1,000 protected clicks/mo <span className="px-1 text-emerald-500">•</span> No credit card required <span className="px-1 text-emerald-500">•</span> Official Chrome Extension live</p>

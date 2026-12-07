@@ -16,5 +16,6 @@ export const scannerLinks = [
   { href: "/?scan=file", label: "File & Folder Scan" },
   { href: "/bot-shield", label: "Bot Shield" },
   { href: "/shield-links", label: "Shield Links" },
+  { href: "/traffic", label: "Buy Clean Traffic" },
   { href: "/case-study", label: "Case Study" },
 ];

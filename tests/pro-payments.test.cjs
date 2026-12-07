@@ -351,3 +351,122 @@ test("Tron tier checkout verifies the advertised amount and issues the selected 
     assert.equal(order.plan, "month");
   }
 });
+
+test("traffic orders match one-time Creem payment and send fulfillment details once", async (t) => {
+  const { POST: order } = require("../src/app/api/traffic/order/route.ts");
+  const { POST: webhook } = require("../src/app/api/webhooks/creem/route.ts");
+  const { createHmac } = require("node:crypto");
+  Object.assign(process.env, {
+    CREEM_API_KEY: "creem-test", CREEM_WEBHOOK_SECRET: "traffic-webhook-secret", CREEM_TRAFFIC_PRODUCT_TIER1: "prod_traffic_tier1",
+    SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "db-test", RESEND_API_KEY: "resend-test",
+    TRAFFIC_ORDERS_EMAIL: "fulfillment@example.com",
+  });
+  let row;
+  let emails = 0;
+  let failEmail = true;
+  const events = new Set();
+  const setup = { package: "tier1", destination: "https://buyer.example/campaign?s1=original", geo: "US and AE", email: "buyer@example.com" };
+  t.mock.method(globalThis, "fetch", async (target, options) => {
+    const url = new URL(target);
+    const body = options.body && JSON.parse(options.body);
+    switch (url.pathname) {
+      case "/v1/products":
+        assert.equal(url.searchParams.get("product_id"), "prod_traffic_tier1");
+        return Response.json({ id: "prod_traffic_tier1", price: 3900, currency: "USD", billing_type: "onetime" });
+      case "/v1/checkouts":
+        assert.equal(body.metadata.traffic_order_id, row.id);
+        assert.equal(body.customer.email, setup.email);
+        assert.equal(body.product_id, "prod_traffic_tier1");
+        return Response.json({ id: "ch_traffic", checkout_url: "https://checkout.creem.io/ch_traffic" });
+      case "/rest/v1/traffic_orders":
+        if (options.method === "POST") row = body;
+        if (options.method === "PATCH") row = { ...row, ...body };
+        return Response.json(row ? [row] : []);
+      case "/rest/v1/pro_webhook_events":
+        if (options.method === "DELETE") {
+          events.delete(url.searchParams.get("event_id").slice(3));
+          return new Response(null, { status: 204 });
+        }
+        if (events.has(body.event_id)) return new Response(null, { status: 409 });
+        events.add(body.event_id);
+        return new Response(null, { status: 201 });
+      case "/emails":
+        assert.deepEqual(body.to, ["fulfillment@example.com"]);
+        assert.equal(body.reply_to, setup.email);
+        assert.match(body.text, /US and AE/);
+        assert.ok(body.text.includes(setup.destination));
+        assert.equal(options.headers["Idempotency-Key"], "traffic/" + row.id + "/paid");
+        if (failEmail) return new Response(null, { status: 502 });
+        emails++;
+        return Response.json({ id: "email_1" });
+      default: throw new Error("Unexpected call: " + target);
+    }
+  });
+  const checkout = await order(new Request("https://mylinkscan.com/api/traffic/order", {
+    method: "POST", body: JSON.stringify({ ...setup, method: "creem", amount_usd: 1 }),
+  }));
+  assert.equal(checkout.status, 200);
+  assert.equal(row.amount_usd, 39);
+  assert.equal(row.status, "awaiting_payment");
+  const event = (amount) => {
+    const body = JSON.stringify({ id: "event_traffic", eventType: "checkout.completed", object: {
+      id: "ch_traffic", product: { id: "prod_traffic_tier1" },
+      metadata: { traffic_order_id: row.id }, order: { status: "paid", amount, currency: "USD" },
+    } });
+    return webhook(new Request("https://mylinkscan.com/api/webhooks/creem", {
+      method: "POST", body, headers: { "creem-signature": createHmac("sha256", process.env.CREEM_WEBHOOK_SECRET).update(body).digest("hex") },
+    }));
+  };
+  assert.equal((await event(1900)).status, 500);
+  assert.equal(row.status, "awaiting_payment");
+  assert.equal((await event(3900)).status, 500);
+  assert.equal(row.status, "paid");
+  failEmail = false;
+  assert.equal((await event(3900)).status, 200);
+  assert.equal((await event(3900)).status, 200);
+  assert.equal(emails, 1);
+  assert.ok(row.notified_at);
+});
+
+test("traffic USDT checkout stores the order and notifies fulfillment after confirmation", async (t) => {
+  const { POST: order } = require("../src/app/api/traffic/order/route.ts");
+  Object.assign(process.env, {
+    SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "db-test",
+    RESEND_API_KEY: "resend-test", NEXT_PUBLIC_CRYPTO_TRON_ADDRESS: tronAddress(),
+  });
+  let row;
+  let transferred = null;
+  const messages = [];
+  t.mock.method(globalThis, "fetch", async (target, options) => {
+    const url = new URL(target);
+    const body = options.body && JSON.parse(options.body);
+    if (url.hostname === "api.trongrid.io") {
+      return Response.json(transferred === null ? {} : { id: body.value, receipt: { result: "SUCCESS" }, log: [{
+        address: "a614f803b6fd780986a42c78ec9c7f77e6ded13",
+        topics: [transferTopic.slice(2), "0".repeat(64), "0".repeat(24) + "11".repeat(20)], data: (transferred * 1_000_000).toString(16),
+      }] });
+    }
+    if (url.hostname === "api.resend.com") {
+      messages.push(body.subject);
+      return Response.json({ id: "email_1" });
+    }
+    assert.equal(url.pathname, "/rest/v1/traffic_orders");
+    if (options.method === "POST") row = body;
+    if (options.method === "PATCH") row = { ...row, ...body };
+    return Response.json(row ? [row] : []);
+  });
+  const submit = (overrides = {}) => order(new Request("https://mylinkscan.com/api/traffic/order", {
+    method: "POST", body: JSON.stringify({
+      package: "scale", method: "crypto_tron", txHash: "f".repeat(64), destination: "https://buyer.example/campaign",
+      geo: "Worldwide, desktop", email: "buyer@example.com", ...overrides,
+    }),
+  }));
+  assert.equal((await submit({ destination: "https://127.0.0.1/" })).status, 400);
+  assert.equal((await (await submit()).json()).status, "pending_review");
+  assert.equal(row.amount_usd, 89);
+  assert.equal((await submit({ package: "starter" })).status, 409);
+  transferred = 89;
+  assert.equal((await (await submit()).json()).status, "paid");
+  assert.equal((await (await submit()).json()).status, "paid");
+  assert.deepEqual(messages, ["Traffic payment needs review — Scale Traffic Pack", "Paid traffic order — Scale Traffic Pack"]);
+});

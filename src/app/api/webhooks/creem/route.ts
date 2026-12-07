@@ -5,6 +5,7 @@ import { expirationForPlan, makeProLicense, ordersConfig, sha256 } from "../../.
 import { checkoutProduct, creemPlan } from "../../../../lib/creem-plans";
 import { isPaidShieldPlan, type PaidShieldPlan } from "../../../../lib/shield-plans";
 import { sendProLicenseEmail } from "../../../../lib/pro-email";
+import { completeTrafficCheckout } from "../../../../lib/traffic-orders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,6 +51,7 @@ export async function POST(request: Request) {
 async function handleCreemEvent(url: string, headers: Record<string, string>, event: any) {
   const obj = event.object;
   if (event.eventType === "checkout.completed") {
+    if (obj.metadata?.traffic_order_id) return completeTrafficCheckout(obj);
     if (obj.subscription) {
       const subscription = {
         ...obj.subscription,

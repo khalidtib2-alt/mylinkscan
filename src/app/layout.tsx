@@ -55,6 +55,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <Link href="/file-hash-checker">File Hash Checker</Link>
                 <Link href="/popads-bot-filter">PopAds Bot Filter</Link>
                 <Link href="/shield-links">Shield Links</Link>
+                <Link href="/traffic">Buy Clean Traffic</Link>
                 <Link href="/bot-shield">Bot Shield</Link>
                 <a href={CHROME_WEB_STORE_URL} target="_blank" rel="noopener noreferrer">Chrome Extension</a>
               </nav>
