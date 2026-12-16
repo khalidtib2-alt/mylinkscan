@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-const title = "Case Study: How Much Popunder Traffic Is Actually Bots? (4,918 Live Clicks Audited)";
-const description = "A PopAds mobile popunder audit routed 4,918 paid clicks through a MyLinkscan Shield Link, with a documented final-batch comparison from Shield Link passes to Adsterra impressions.";
+const title = "Mobile Popunder Case Study: From Edge Redirects to SmartLink Impressions";
+const description = "We audited 4,918 paid mobile popunder clicks across three batches. In the final batch, the SmartLink pixel recorded 165 impressions for 588 edge redirects (28.1%).";
 
 export const metadata: Metadata = {
   title,
@@ -11,28 +11,26 @@ export const metadata: Metadata = {
   openGraph: { title, description, url: "/case-study", type: "article" },
 };
 
-const batches = ["Monetag", "Adsterra", "Zeydoo"];
 const countries = ["US", "SA", "KW", "CH", "SG", "CA", "AU", "DE"];
 
 export default function CaseStudyPage() {
   return (
     <main className="min-h-screen bg-slate-950 px-4 py-12 text-slate-100 sm:py-16">
       <article className="mx-auto max-w-4xl">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-300">PopAds mobile popunder traffic audit</p>
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-300">Mobile popunder traffic audit</p>
         <h1 className="mt-3 text-3xl font-extrabold leading-tight text-white sm:text-5xl">{title}</h1>
-        <p className="mt-5 max-w-3xl text-lg leading-8 text-slate-300">A three-batch audit of paid mobile popunder traffic, with MyLinkscan Shield Links placed before downstream SmartLinks. This report separates source clicks, Shield Link passes, and downstream impressions rather than treating them as interchangeable counts.</p>
+        <p className="mt-5 max-w-3xl text-lg leading-8 text-slate-300">We tracked paid clicks from a major popunder traffic network through a MyLinkscan Shield Link to downstream SmartLink networks. We counted source clicks, edge redirects, and impressions separately.</p>
 
         <aside aria-labelledby="tldr-title" className="mt-8 rounded-2xl border border-emerald-700 bg-emerald-950/40 p-5 sm:p-7">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">TL;DR</p>
           <h2 id="tldr-title" className="mt-2 text-xl font-bold text-white">4,918 paid mobile popunder clicks audited across three consecutive batches</h2>
-          <p className="mt-3 leading-7 text-slate-200">PopAds traffic was routed through a MyLinkscan Shield Link before Monetag, Adsterra, and Zeydoo SmartLinks. In the final mobile batch, 588 verified human clicks passed the Shield Link and 165 impressions registered at Adsterra (28.1% of those passes). The remaining 71.9% is a downstream measurement gap; it is not a count of bots blocked by MyLinkscan.</p>
+          <p className="mt-3 leading-7 text-slate-200">In the final batch, MyLinkscan issued 588 edge redirects. The downstream SmartLink impression pixel recorded 165 impressions, or 28.1% of redirects. This gap does not show that bots caused a 90% loss of clicks at the traffic source.</p>
         </aside>
 
         <section aria-labelledby="setup-title" className="mt-10 rounded-2xl border border-slate-800 bg-slate-900/70 p-6 sm:p-7">
           <p className="text-xs font-bold uppercase tracking-widest text-emerald-300">Section 1</p>
           <h2 id="setup-title" className="mt-2 text-2xl font-bold text-white">The Test Setup</h2>
-          <p className="mt-3 leading-7 text-slate-300">The buying side used PopAds Mobile Phone inventory across Android and iOS with a 1:24 frequency cap and CPM bids in the $0.50–$0.90 range. A MyLinkscan Shield Link sat between the source and the downstream offer layer, with traffic sent across three consecutive test batches:</p>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-3">{batches.map((batch) => <li key={batch} className="rounded-xl border border-slate-700 bg-slate-950/70 p-4 text-center font-semibold text-white">{batch} SmartLink batch</li>)}</ul>
+          <p className="mt-3 leading-7 text-slate-300">We bought mobile popunder traffic on Android and iOS with a 1:24 frequency cap and CPM bids between $0.50 and $0.90. In each batch, the Shield Link filtered requests before redirecting allowed traffic to a SmartLink.</p>
           <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/70 p-4"><p className="text-sm text-slate-300"><strong className="text-white">Total source volume:</strong> 4,918 raw paid clicks routed for review.</p><p className="mt-2 text-xs leading-5 text-slate-500">The aggregate click count covers the three batches. The downstream numbers below are specifically from the final mobile batch and should not be generalized to every batch or placement.</p></div>
         </section>
 
@@ -47,12 +45,12 @@ export default function CaseStudyPage() {
           </div>
 
           <div className="mt-4 rounded-2xl border border-emerald-900 bg-emerald-950/20 p-6 sm:p-7">
-            <h3 className="text-lg font-bold text-white">Stage 2: The 3-Way Drop-Off Reality Check</h3>
+            <h3 className="text-lg font-bold text-white">Stage 2: Edge Redirects and SmartLink Impressions</h3>
             <p className="mt-3 leading-7 text-slate-300">In the final $0.25 Tier-1 / GCC mobile batch, targeting {countries.join(", ")} with a $0.80 maximum bid:</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              {[["588", "verified human clicks passed MyLinkscan"], ["165", "impressions registered on Adsterra"], ["28.1%", "of Shield Link passes appeared as Adsterra impressions"]].map(([value, label]) => <div key={value} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4"><p className="text-2xl font-extrabold text-emerald-300">{value}</p><p className="mt-1 text-sm leading-5 text-slate-300">{label}</p></div>)}
+              {[["588", "edge redirects issued by MyLinkscan"], ["165", "impressions recorded by the SmartLink pixel"], ["28.1%", "ratio of impressions to edge redirects"]].map(([value, label]) => <div key={value} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4"><p className="text-2xl font-extrabold text-emerald-300">{value}</p><p className="mt-1 text-sm leading-5 text-slate-300">{label}</p></div>)}
             </div>
-            <p className="mt-4 text-sm leading-6 text-slate-300">The difference between 588 passed clicks and 165 registered impressions is 423 visits, or a 71.9% downstream drop-off. Possible contributors include visitors closing a tab, browser ad blockers or Intelligent Tracking Prevention (ITP), and slow multi-hop SmartLink loads. These counts show where measurement diverged; by themselves they do not identify a single cause for each missing impression.</p>
+            <p className="mt-4 text-sm leading-6 text-slate-300">The gap of 423 (71.9%) occurred between the edge redirect and the downstream SmartLink impression pixel. The leading explanations are ad blockers (such as AdBlock) preventing the pixel from loading, mobile users closing tabs during multi-hop redirects, and browsers blocking third-party scripts. The counts alone cannot establish how much each factor contributed.</p>
           </div>
         </section>
 

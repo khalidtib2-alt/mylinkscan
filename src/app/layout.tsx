@@ -53,7 +53,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <Link href="/redirect-checker">Redirect Checker</Link>
                 <Link href="/phishing-url-checker">Phishing URL Checker</Link>
                 <Link href="/file-hash-checker">File Hash Checker</Link>
-                <Link href="/popads-bot-filter">PopAds Bot Filter</Link>
+                <Link href="/ad-traffic-bot-filter">Ad Traffic Bot Filter</Link>
                 <Link href="/shield-links">Shield Links</Link>
                 <Link href="/traffic">Buy Clean Traffic</Link>
                 <Link href="/bot-shield">Bot Shield</Link>

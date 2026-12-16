@@ -155,11 +155,11 @@ export default function Home() {
           <span className="inline-flex items-center rounded-full border border-emerald-800 bg-emerald-950/60 px-3 py-1.5 text-xs font-semibold tracking-wide text-emerald-200">Real-Time Traffic Firewall &amp; Link Threat Scanner</span>
           <span className="hero-icon mx-auto mt-5"><ShieldCheck size={32} strokeWidth={1.7} /></span>
           <h1>Stop Paying for Bot Clicks. <span>Block Fraud Before It Touches Your Offer.</span></h1>
-          <p className="subtitle mx-auto max-w-4xl">Put a MyLinkscan Shield Link in front of your PopAds, Adsterra, or PropellerAds campaigns to filter datacenter IPs, headless browsers, and automated scrapers in milliseconds—plus inspect any URL or local file before you open it.</p>
+          <p className="subtitle mx-auto max-w-4xl">Put a MyLinkscan Shield Link in front of your popunder, push, and display ad campaigns to filter datacenter IPs, headless browsers, and automated scrapers in milliseconds—plus inspect any URL or local file before you open it.</p>
           <div className="mx-auto mt-6 flex max-w-4xl flex-wrap justify-center gap-3">
             <Link href="/shield-links" className="primary">Create a Free Shield Link <ArrowRight size={17} /></Link>
             <Link href="/traffic" className="inline-flex items-center justify-center rounded-lg border border-emerald-800 bg-emerald-950/50 px-4 py-3 font-semibold text-emerald-200 hover:border-emerald-500">Buy Clean Traffic</Link>
-            <Link href="/case-study" className="inline-flex items-center justify-center rounded-lg border border-emerald-800 bg-emerald-950/50 px-4 py-3 font-semibold text-emerald-200 hover:border-emerald-500">Read the PopAds Bot Case Study →</Link>
+            <Link href="/case-study" className="inline-flex items-center justify-center rounded-lg border border-emerald-800 bg-emerald-950/50 px-4 py-3 font-semibold text-emerald-200 hover:border-emerald-500">Read the Popunder Traffic Case Study →</Link>
           </div>
           <p className="mt-4 text-xs font-medium text-slate-400">Free forever up to 1,000 protected clicks/mo <span className="px-1 text-emerald-500">•</span> No credit card required <span className="px-1 text-emerald-500">•</span> Official Chrome Extension live</p>
           <section id="scanner" className="scanner mx-auto text-left" aria-label="Scanner">
@@ -247,7 +247,7 @@ export default function Home() {
           </section>
         </section>
         <section aria-label="Campaign and privacy metrics" className="mx-auto mt-7 grid max-w-6xl gap-3 px-5 sm:grid-cols-3">
-          {["Sub-millisecond edge filtering before redirect", "4,918+ real campaign clicks audited in live PopAds tests", "100% local SHA-256 file inspection — your files never leave your browser"].map((item) => <div key={item} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-center text-sm font-semibold leading-6 text-slate-200">{item}</div>)}
+          {["Sub-millisecond edge filtering before redirect", "4,918 paid mobile popunder clicks audited across three batches", "100% local SHA-256 file inspection — your files never leave your browser"].map((item) => <div key={item} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-center text-sm font-semibold leading-6 text-slate-200">{item}</div>)}
         </section>
 
         <section aria-labelledby="problem-title" className="mx-auto mt-16 max-w-6xl px-5">
@@ -266,7 +266,7 @@ export default function Home() {
           <ol className="mt-7 grid gap-4 md:grid-cols-3">
             {[
               ["Paste Your Destination URL", "Add your tracker, landing page, or offer URL. Preserve attribution with ?s1=, {zone_id}, and click IDs."],
-              ["Run Traffic Through Your Shield Link", "Use the generated link with PopAds, Adsterra, PropellerAds, or another traffic source."],
+              ["Run Traffic Through Your Shield Link", "Use the generated link in your popunder, push, and display ad campaigns."],
               ["See Human vs. Blocked Traffic in Real Time", "Review clean human clicks and blocked automation, then export zone and source data to guide your next campaign decision."],
             ].map(([heading, copy], index) => <li key={heading} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6"><span className="text-xs font-bold uppercase tracking-widest text-emerald-300">Step 0{index + 1}</span><h3 className="mt-2 text-lg font-bold text-white">{heading}</h3><p className="mt-3 text-sm leading-6 text-slate-300">{copy}</p></li>)}
           </ol>

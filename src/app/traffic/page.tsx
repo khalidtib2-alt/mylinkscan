@@ -3,7 +3,7 @@ import { validPaymentWallet } from "../../lib/pro-orders";
 import TrafficOffer from "./traffic-offer";
 
 const title = "Buy Bot-Filtered Human Traffic — Audited at the Edge.";
-const description = "Every visit is routed through a MyLinkscan Shield Link, which filters detectable automation before redirecting visitors to your URL.";
+const description = "For popunder, push, and display ad campaigns, MyLinkscan routes visits through a Shield Link to filter detectable automation before redirecting visitors to your URL.";
 
 export const metadata: Metadata = {
   title: "Buy Bot-Filtered Human Traffic",
