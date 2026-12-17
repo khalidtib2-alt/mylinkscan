@@ -17,7 +17,7 @@ section, article { scroll-margin-top: 24px; }
 .brand-icon, .hero-icon, .feature-icon { display: inline-grid; place-items: center; color: #64eab3; background: #16372f; border: 1px solid #275347; border-radius: 12px; }
 .brand-icon { width: 37px; height: 37px; }
 nav { display: flex; flex-wrap: wrap; gap: 10px 25px; font-size: 14px; color: #b1becb; }
-nav a:hover { color: #77edba; }
+.site-header nav { gap: 4px; }
 .case-study-nav-link { opacity: .72; font-size: 12px; }
 .case-study-nav-link:hover { opacity: 1; }
 .hero { padding-top: clamp(42px, 7vw, 84px); }

@@ -11,11 +11,12 @@ export const trustLinks = [
   { href: "/case-study", label: "Bot Shield Case Study" },
 ];
 
-export const scannerLinks = [
-  { href: "/?scan=url", label: "URL Scanner" },
-  { href: "/?scan=file", label: "File & Folder Scan" },
+export const navigationLinks = [
+  { href: "/", label: "Home" },
   { href: "/bot-shield", label: "Bot Shield" },
   { href: "/shield-links", label: "Shield Links" },
   { href: "/traffic", label: "Buy Clean Traffic" },
   { href: "/case-study", label: "Case Study" },
+  { href: "/chrome-extension", label: "Chrome Extension" },
+  { href: "/how-it-works", label: "How It Works" },
 ];

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
-import { scannerLinks, siteUrl, trustLinks } from "./site";
+import { siteUrl, trustLinks } from "./site";
+import MainNavigation from "./main-navigation";
 import { CHROME_WEB_STORE_URL } from "../lib/site";
 import "./globals.css";
 
@@ -30,11 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <span className="brand-icon"><ShieldCheck size={24} aria-hidden="true" /></span>
               MyLinkscan
             </Link>
-            <nav aria-label="Main navigation">
-              {scannerLinks.map(({ href, label }) => <a className={href === "/case-study" ? "case-study-nav-link" : undefined} href={href} key={href}>{label}</a>)}
-              <a href={CHROME_WEB_STORE_URL} target="_blank" rel="noopener noreferrer">Chrome Extension</a>
-              <Link href="/how-it-works">How It Works</Link>
-            </nav>
+            <MainNavigation />
           </div>
         </header>
         {children}
