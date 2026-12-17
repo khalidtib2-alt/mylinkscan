@@ -54,8 +54,50 @@ export default function CaseStudyPage() {
           </div>
         </section>
 
-        <section aria-labelledby="takeaways-title" className="mt-10">
+        <section aria-labelledby="control-title" className="mt-10">
           <p className="text-xs font-bold uppercase tracking-widest text-emerald-300">Section 3</p>
+          <h2 id="control-title" className="mt-2 text-2xl font-bold text-white">Follow-Up Control Run (Non-AdBlock + Single-Hop Static Lander)</h2>
+          <p className="mt-3 leading-7 text-slate-300">We spent $2.62 at $0.55 CPM on mobile popunders across Tier-1 and GCC countries. We excluded AdBlock traffic and enabled proxy and bot filtering at the source. The Shield Link redirected visitors directly to a 1.35 KB static page that fired a first-party beacon when it finished loading.</p>
+          <dl className="mt-5 grid gap-3 sm:grid-cols-3">
+            {[
+              ["Source impressions billed", "4,768", "The starting count for end-to-end completion."],
+              ["Shield Link arrivals", "3,528", "74.0% of billed impressions reached the edge. The filter passed 3,519 (99.74%) and flagged 9 as automated."],
+              ["Completed page loads", "2,673", "The first-party beacon recorded loads for 76.0% of passed clicks and 56.1% of billed impressions."],
+            ].map(([label, count, detail]) => (
+              <div key={label} className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+                <dt className="text-sm font-semibold text-white">{label}</dt>
+                <dd className="mt-2 text-2xl font-extrabold text-emerald-300">{count}</dd>
+                <dd className="mt-2 text-sm leading-6 text-slate-300">{detail}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-5 overflow-hidden rounded-xl border border-slate-800">
+            <table aria-label="Mobile popunder run comparison" className="w-full table-fixed text-left text-sm leading-5 text-slate-300 [&_th]:p-2 [&_td]:p-2 sm:[&_th]:p-4 sm:[&_td]:p-4">
+              <thead className="bg-slate-900 text-white">
+                <tr><th scope="col">Measure</th><th scope="col">Run 1 (final batch)</th><th scope="col" className="text-emerald-300">Control Run 2</th></tr>
+              </thead>
+              <tbody>
+                {[
+                  ["AdBlock traffic", "Allowed", "Excluded"],
+                  ["Destination", "Multi-hop SmartLinks", "1.35 KB single-hop static page"],
+                  ["After redirect", "28.1% (165 impressions / 588 redirects)", "76.0% (2,673 loads / 3,519 redirects)"],
+                  ["End to end", "Billed count unavailable", "56.1% (2,673 loads / 4,768 billed)"],
+                ].map(([measure, first, second]) => (
+                  <tr key={measure} className="border-t border-slate-800 align-top">
+                    <th scope="row" className="font-medium text-white">{measure}</th>
+                    <td>{first}</td>
+                    <td className="bg-emerald-950/30 text-emerald-200">{second}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-5 leading-7 text-slate-300"><strong className="text-white">The recorded post-redirect rate more than doubled.</strong> We changed both the traffic mix and the redirect path, and measured a page load instead of a SmartLink impression. We can’t isolate either change or compare end-to-end rates without the billed count for Run 1’s final batch.</p>
+          <p className="mt-3 leading-7 text-slate-300">In the control, 1,240 billed impressions (26.0%) never reached the edge. After redirect, 846 passed clicks (24.0%) produced no load beacon. Both gaps are consistent with ordinary mobile popunder behavior, including users closing tabs before a page loads. The counts alone can’t confirm tab closures or establish bot fraud at the source.</p>
+        </section>
+
+        <section aria-labelledby="takeaways-title" className="mt-10">
+          <p className="text-xs font-bold uppercase tracking-widest text-emerald-300">Section 4</p>
           <h2 id="takeaways-title" className="mt-2 text-2xl font-bold text-white">Three Actionable Takeaways for Media Buyers</h2>
           <ol className="mt-5 grid gap-4">
             {[
@@ -67,7 +109,7 @@ export default function CaseStudyPage() {
         </section>
 
         <section aria-labelledby="case-cta-title" className="mt-10 rounded-3xl border border-emerald-700 bg-gradient-to-br from-emerald-950/70 to-slate-900 p-6 sm:p-8">
-          <p className="text-xs font-bold uppercase tracking-widest text-emerald-300">Section 4 · Start your own audit</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-emerald-300">Section 5 · Start your own audit</p>
           <h2 id="case-cta-title" className="mt-2 text-2xl font-extrabold text-white">Create a Free MyLinkscan Shield Link</h2>
           <p className="mt-3 max-w-2xl leading-7 text-slate-300">Start with up to 1,000 protected clicks per month at no cost. Add <code className="rounded bg-slate-950 px-1.5 py-0.5 text-emerald-200">?s1={"{zone_id}"}</code> or another source ID to carry placement attribution through the redirect.</p>
           <Link href="/shield-links" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 font-bold text-slate-950 hover:bg-emerald-300">Create a Free Shield Link <span aria-hidden="true">→</span></Link>
