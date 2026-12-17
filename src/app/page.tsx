@@ -152,10 +152,10 @@ export default function Home() {
   return (
       <main>
         <section className="hero mx-auto max-w-5xl px-5 text-center">
-          <span className="inline-flex items-center rounded-full border border-emerald-800 bg-emerald-950/60 px-3 py-1.5 text-xs font-semibold tracking-wide text-emerald-200">Real-Time Traffic Firewall &amp; Link Threat Scanner</span>
+          <span className="inline-flex items-center rounded-full border border-emerald-800 bg-emerald-950/60 px-3 py-1.5 text-xs font-semibold tracking-wide text-emerald-200">Edge Link Protection &amp; Link Threat Scanner</span>
           <span className="hero-icon mx-auto mt-5"><ShieldCheck size={32} strokeWidth={1.7} /></span>
-          <h1>Stop Paying for Bot Clicks. <span>Block Fraud Before It Touches Your Offer.</span></h1>
-          <p className="subtitle mx-auto max-w-4xl">Put a MyLinkscan Shield Link in front of your popunder, push, and display ad campaigns to filter datacenter IPs, headless browsers, and automated scrapers in milliseconds—plus inspect any URL or local file before you open it.</p>
+          <h1>Protect Your Links From <span>Automated Traffic.</span></h1>
+          <p className="subtitle mx-auto max-w-4xl">Screen bots, crawlers, and datacenter hits at the edge before they reach your landing pages or affiliate offers.</p>
           <div className="mx-auto mt-6 flex max-w-4xl flex-wrap justify-center gap-3">
             <Link href="/shield-links" className="primary">Create a Free Shield Link <ArrowRight size={17} /></Link>
             <Link href="/traffic" className="inline-flex items-center justify-center rounded-lg border border-emerald-800 bg-emerald-950/50 px-4 py-3 font-semibold text-emerald-200 hover:border-emerald-500">Buy Clean Traffic</Link>
@@ -254,7 +254,7 @@ export default function Home() {
           <div className="mx-auto max-w-3xl text-center"><p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">Paid traffic protection</p><h2 id="problem-title" className="mt-3 text-3xl font-extrabold text-white sm:text-4xl">Ad Networks Charge You for Every Click. Half of Them Aren’t Human.</h2><p className="mt-3 text-slate-400">Protect the funnel upstream, then inspect questionable links and files with the free browser tools.</p></div>
           <div className="mt-7 grid gap-4 md:grid-cols-3">
             {[
-              ["Block Datacenter & Headless Bot Traffic", "Filter automated scripts, proxy farms, and non-converting datacenter IPs before they hit your offer."],
+              ["Filter Automated Hits", "Screen requests from headless browsers, proxies, and datacenter IPs before forwarding visitors to your offer."],
               ["Protect Your Advertiser & CPA Accounts", "Clean traffic upstream to reduce compliance flags, chargebacks, and network bans caused by automated activity."],
               ["Inspect Suspicious Links & Files Instantly", "Trace redirect hops, DNS/TLS health, and URLhaus matches; fingerprint files with browser-only SHA-256 checks."],
             ].map(([heading, copy]) => <article key={heading} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6"><h3 className="text-lg font-bold text-white">{heading}</h3><p className="mt-3 text-sm leading-6 text-slate-300">{copy}</p></article>)}
@@ -273,7 +273,7 @@ export default function Home() {
         </section>
 
         <section id="pricing" aria-labelledby="pricing-title" className="mx-auto mt-16 max-w-7xl px-5">
-          <div className="mx-auto max-w-3xl text-center"><p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">Plans for every campaign size</p><h2 id="pricing-title" className="mt-3 text-3xl font-extrabold text-white sm:text-4xl">Simple, Transparent Pricing That Pays for Itself on Day One</h2><p className="mt-3 text-slate-300">Blocking just 20% of wasted bot spend on a $100 ad test saves you more than an entire month of MyLinkscan Pro.</p></div>
+          <div className="mx-auto max-w-3xl text-center"><p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">Plans for every campaign size</p><h2 id="pricing-title" className="mt-3 text-3xl font-extrabold text-white sm:text-4xl">Simple, Transparent Pricing</h2><p className="mt-3 text-slate-300">Choose a plan based on your monthly click volume and the number of Shield Links you need.</p></div>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {plans.map((plan) => <article key={plan.name} className={`relative flex flex-col rounded-2xl border bg-slate-900/80 p-5 ${plan.popular ? "border-emerald-500 shadow-lg shadow-emerald-950/30" : "border-slate-800"}`}>
               {plan.popular && <span className="absolute -top-3 left-5 rounded-full bg-emerald-400 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-slate-950">Most Popular</span>}
